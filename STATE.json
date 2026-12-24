@@ -1,0 +1,71 @@
+{
+  "created": "2026-12-24",
+  "house_visual": {
+    "accent": "#8E6FB8",
+    "border": "#4A3560",
+    "muted": "#B3A3C7",
+    "panel": "#241831",
+    "text": "#E8DFF2",
+    "wash": "#17101F"
+  },
+  "joke_binary": "LRWNT.COM",
+  "not_verified": [
+    "cargo check: no Rust toolchain on VM (cargo not found 2026-12-24)",
+    "Windows APIs: cfg-gated scaffold only, needs PC build and synthetic leaker test"
+  ],
+  "origin_incident": "2026-12-24 Ace browser leak: 638 ace.exe, 74 GB private, mouse frozen, Ctrl+Alt+Delete black screen, twice in one morning",
+  "phase": 1,
+  "phase2_switcher": "Penny alt-tab carousel: Alt+Tab cycles windows within app group on 3D carousel, live DWM thumbnails; Shift+Alt+Tab cycles app groups",
+  "phase_name": "emergency daemon",
+  "project": "less-retarded-windows-nt",
+  "repo": "https://github.com/Penny-Admixture/less-retarded-windows-nt",
+  "rules": [
+    "ASCII only",
+    "SPIT and COMMIT",
+    "full listings never patches",
+    "eager install and test",
+    "U button binary update standard",
+    "mouse is the boss"
+  ],
+  "short_name": "LRWNT",
+  "status": "scaffold landing to repo main; Penny said go 2026-12-24 08:00 EST, blocker cleared",
+  "units": [
+    {
+      "id": 1,
+      "name": "repo scaffold: README, PLAN, STATE, Cargo workspace",
+      "state": "landing-main"
+    },
+    {
+      "id": 2,
+      "name": "core logic: hog ranking, threshold policy, kill list, config parse + tests",
+      "state": "landing-main"
+    },
+    {
+      "id": 3,
+      "name": "windows layer: enumeration, kill tree, VirtualLock, realtime+MMCSS, hotkey",
+      "state": "scaffold-cfg-gated, needs PC verify"
+    },
+    {
+      "id": 4,
+      "name": "watchdog loop + logging, synthetic leaker test",
+      "state": "planned"
+    },
+    {
+      "id": 5,
+      "name": "plum tray + status window + U button, screenshot proof",
+      "state": "planned"
+    },
+    {
+      "id": 6,
+      "name": "installer + first public release + live U test",
+      "state": "planned"
+    }
+  ],
+  "vaporwave_face": "Windows 2002",
+  "verified": [
+    "repo public, default branch main, initial commit a27e431, README windows 2002 (GitHub page fetch 2026-12-24)",
+    "Penny approval to land staging and push main 2026-12-24 08:00 EST"
+  ],
+  "visibility": "public",
+  "visibility_reason": "binary U updates wanted from the start"
+}

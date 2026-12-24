@@ -1,0 +1,19 @@
+[package]
+name = "lrwnt-daemon"
+version = "0.1.0"
+edition = "2021"
+description = "LRWNT phase 1 emergency daemon: pinned, realtime, kill the hog before thrash"
+license = "MIT"
+
+# Windows APIs are cfg-gated in src/windows.rs so cargo check/test
+# pass on non-Windows (VM) for the platform-independent core.
+# On Penny's PC, run.bat builds the real thing.
+# No external crates in phase 1 scaffold: zero-alloc hot path and
+# eager, tested, minimal supply chain. Add crates only with a unit
+# that verifies them.
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
