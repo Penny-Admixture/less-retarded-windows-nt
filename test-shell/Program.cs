@@ -174,6 +174,53 @@ internal static class Program
         Check(RunCommand.Normalize("  notepad  ") == "notepad" &&
             RunCommand.Normalize("   ") == "" &&
             RunCommand.Normalize(null) == "", "run normalize");
+        // Build 4 freestanding desktop + startup audit.
+        Check(DesktopCore.Label("Foo.lnk") == "Foo" &&
+            DesktopCore.Label("a.txt") == "a.txt" &&
+            DesktopCore.Label("x.URL") == "x", "desktop labels");
+        Check(DesktopCore.Compare("z", true, "a", false) < 0 &&
+            DesktopCore.Compare("a", false, "b", false) < 0,
+            "desktop sort folders first");
+        int gx, gy;
+        DesktopCore.GridPos(0, 5, 112, 100, 14, out gx, out gy);
+        Check(gx == 14 && gy == 14, "grid first cell");
+        DesktopCore.GridPos(5, 5, 112, 100, 14, out gx, out gy);
+        Check(gx == 126 && gy == 14, "grid column major");
+        Check(DesktopCore.RowsFor(700, 100, 14) == 6,
+            "grid rows");
+        Check(DesktopCore.WallpaperSetting(
+            "wallpaper=C:\\a.jpg\nwallpaper=house") == "house",
+            "wallpaper last wins");
+        Check(DesktopCore.UseHouseBackground("", false) &&
+            DesktopCore.UseHouseBackground("house", true) &&
+            DesktopCore.UseHouseBackground("C:\\gone.jpg", false) &&
+            !DesktopCore.UseHouseBackground("C:\\a.jpg", true),
+            "house background fallback");
+        bool menuOk = false;
+        foreach (string m in DesktopCore.MenuItems())
+            if (m.Contains("PANIC")) menuOk = true;
+        Check(menuOk && DesktopCore.MenuItems().Length >= 14,
+            "desktop right-click menu");
+        Check(StartupCore.ApprovedEnabled(null) &&
+            StartupCore.ApprovedEnabled(new byte[]{2}) &&
+            !StartupCore.ApprovedEnabled(new byte[]{3}),
+            "startup approved byte");
+        var se = new StartupEntry { Source="HKCU Run",
+            Name="x", Command="C:\\x.exe", Enabled=true };
+        var sd = new StartupEntry { Source="HKCU Run",
+            Name="y", Command="C:\\y.exe", Enabled=false };
+        var ss = new StartupEntry { Source="HKCU Run",
+            Name="self", Command="LrwShell.exe --shell",
+            Enabled=true };
+        Check(StartupCore.ShouldLaunch(se) &&
+            !StartupCore.ShouldLaunch(sd) &&
+            !StartupCore.ShouldLaunch(ss), "startup launch filter");
+        var dup = StartupCore.Dedupe(new System.Collections.
+            Generic.List<StartupEntry>{se, se, sd});
+        Check(dup.Count == 2, "startup dedupe");
+        string rep = StartupCore.Report(dup, "now");
+        Check(rep.Contains("will launch at logon: 1") &&
+            rep.Contains("[disabled]"), "startup report");
         Console.WriteLine("checks pass=" + _pass +
             " fail=" + _fail);
         return _fail == 0 ? 0 : 1;

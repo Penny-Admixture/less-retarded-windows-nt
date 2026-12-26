@@ -426,3 +426,174 @@ namespace LrwShell
         }
     }
 }
+
+namespace LrwShell
+{
+    // Build 4 freestanding desktop, Penny 2026-12-26: own
+    // desktop surface, wallpaper or house background, icons,
+    // right-click menu. Explorer goes away in shell mode.
+    public static class DesktopCore
+    {
+        // Icon label: hide shortcut extensions, keep the rest.
+        public static string Label(string fileName)
+        {
+            if (string.IsNullOrEmpty(fileName)) return "";
+            string[] hide = { ".lnk", ".url", ".website" };
+            foreach (string ext in hide)
+                if (fileName.EndsWith(ext,
+                    StringComparison.OrdinalIgnoreCase))
+                    return fileName.Substring(0,
+                        fileName.Length - ext.Length);
+            return fileName;
+        }
+
+        // Sort: folders first, then name. Stable, predictable.
+        public static int Compare(string a, bool aDir,
+            string b, bool bDir)
+        {
+            if (aDir != bDir) return aDir ? -1 : 1;
+            return string.Compare(a, b,
+                StringComparison.OrdinalIgnoreCase);
+        }
+
+        // Grid position, column-major like Windows desktop:
+        // fill down a column, then next column right.
+        public static void GridPos(int index, int rows,
+            int cellW, int cellH, int pad,
+            out int x, out int y)
+        {
+            if (rows < 1) rows = 1;
+            int col = index / rows;
+            int row = index % rows;
+            x = pad + col * cellW;
+            y = pad + row * cellH;
+        }
+
+        public static int RowsFor(int height, int cellH, int pad)
+        {
+            int rows = (height - pad * 2) / cellH;
+            return rows < 1 ? 1 : rows;
+        }
+
+        // config.txt wallpaper=<path> or wallpaper=house.
+        // Last line wins. Empty means house background.
+        public static string WallpaperSetting(string configText)
+        {
+            string found = "";
+            if (string.IsNullOrEmpty(configText)) return found;
+            foreach (string raw in configText.Split('\n'))
+            {
+                string line = raw.Trim();
+                if (line.StartsWith("wallpaper=",
+                    StringComparison.OrdinalIgnoreCase))
+                    found = line.Substring(10).Trim();
+            }
+            return found;
+        }
+
+        public static bool UseHouseBackground(string setting,
+            bool fileExists)
+        {
+            if (string.IsNullOrEmpty(setting)) return true;
+            if (setting.Equals("house",
+                StringComparison.OrdinalIgnoreCase)) return true;
+            return !fileExists;
+        }
+
+        // Right-click desktop menu, in order. Actions are
+        // handled by DesktopForm / Program.RunMode.
+        public static string[] MenuItems()
+        {
+            return new[]
+            {
+                "Refresh desktop",
+                "Open Desktop folder",
+                "New folder",
+                "New text file",
+                "-",
+                "Launcher (START)",
+                "Win+X menu",
+                "Terminal (always admin)",
+                "Run...",
+                "-",
+                "Choose wallpaper...",
+                "House background",
+                "Startup apps audit...",
+                "-",
+                "Flip back to Explorer...",
+                "PANIC restore Explorer now"
+            };
+        }
+    }
+
+    // Startup-apps audit, critical pre-flip: Explorer runs Run
+    // keys and Startup folders at logon. A custom shell must
+    // run them itself or things Penny needs silently stop.
+    public sealed class StartupEntry
+    {
+        public string Source = "";   // HKCU Run, Startup folder...
+        public string Name = "";
+        public string Command = "";
+        public bool Enabled = true;
+    }
+
+    public static class StartupCore
+    {
+        // StartupApproved registry value: first byte 2 = enabled,
+        // 3 = disabled. Missing value means enabled.
+        public static bool ApprovedEnabled(byte[] value)
+        {
+            if (value == null || value.Length == 0) return true;
+            return value[0] != 3;
+        }
+
+        // Skip our own shell and Explorer from the launch list.
+        public static bool ShouldLaunch(StartupEntry e)
+        {
+            if (e == null || !e.Enabled) return false;
+            string c = (e.Command ?? "").ToLowerInvariant();
+            if (c.Contains("lrwshell")) return false;
+            if (c.Trim() == "explorer.exe") return false;
+            return c.Trim().Length > 0;
+        }
+
+        // Dedupe same name+command across sources, keep first.
+        public static List<StartupEntry> Dedupe(
+            List<StartupEntry> entries)
+        {
+            var seen = new HashSet<string>(
+                StringComparer.OrdinalIgnoreCase);
+            var outList = new List<StartupEntry>();
+            foreach (var e in entries)
+            {
+                string key = e.Name + "|" + e.Command;
+                if (seen.Add(key)) outList.Add(e);
+            }
+            return outList;
+        }
+
+        public static string Report(List<StartupEntry> entries,
+            string when)
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("LRWNT startup apps audit, " + when);
+            sb.AppendLine("Explorer runs these at logon. In LRWNT " +
+                "shell mode, LRWNT runs the enabled ones itself.");
+            sb.AppendLine("Review anything you do not recognize " +
+                "BEFORE flipping. Disabled entries stay disabled.");
+            sb.AppendLine("");
+            int enabled = 0;
+            foreach (var e in entries)
+            {
+                if (ShouldLaunch(e)) enabled++;
+                sb.AppendLine((e.Enabled ? "[enabled]  " :
+                    "[disabled] ") + e.Source + " | " + e.Name);
+                sb.AppendLine("    " + e.Command);
+            }
+            sb.AppendLine("");
+            sb.AppendLine("Total listed: " + entries.Count +
+                ". LRWNT will launch at logon: " + enabled + ".");
+            return sb.ToString();
+        }
+    }
+}

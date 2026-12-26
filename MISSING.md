@@ -1,6 +1,6 @@
 # MISSING.md -- LRWNT shell vs Explorer, enumerated honestly
 
-Build 3, v0.3.0, 2026-12-26. This file is the
+Build 4, v0.4.0, 2026-12-26. This file is the
 enumeration Penny asked for: start using it, find what is missing,
 write it here, fix in order of pain.
 
@@ -22,8 +22,20 @@ write it here, fix in order of pain.
 - Clock with date. Tiny U button upper area of taskbar (binary
   update lands with first public release; placeholder says so).
 - Own tray icon with menu: launcher, panic restore, flip back.
-- Desktop icons in shell mode: Desktop folder entries, double
-  click opens. No drag arrange, no rename, no context menu yet.
+- Freestanding desktop, Build 4: shell mode is a fullscreen
+  bottom-most desktop surface, Explorer gone. Icons from user
+  plus common Desktop folders with real associated icons,
+  folders first, column-major grid, double-click opens,
+  right-click icon Open / containing folder / Rename / Refresh.
+  Wallpaper picture from config wallpaper=<path>, or house
+  plum gradient background default, choose/reset from desktop
+  right-click menu. Desktop right-click: Refresh, Open Desktop
+  folder, New folder, New text file, Launcher, Win+X,
+  Terminal always admin, Run, Choose wallpaper, House
+  background, Startup apps audit, Flip back, PANIC.
+  Preview: --preview-desktop windowed desktop plus taskbar,
+  Explorer stays, test everything before any flip. run.bat
+  now starts preview-desktop.
 - Gamepad pointer, system-wide while shell runs: left stick
   pointer with precision curve (fine near center, fast at edge),
   A left click, B right click, Start confirm, hold A drag,
@@ -74,9 +86,11 @@ print dialogs, font dialogs, color pickers.
    no pinning, no badges/progress, no multi-monitor taskbars,
    no auto-hide, no right-click taskbar menu, clock click does
    nothing (no calendar flyout).
-6. Desktop: no drag/arrange/rename/delete/context menu, no
-   wallpaper picker (wallpaper itself is DWM/registry and
-   stays), no recycle bin icon behavior, no icon grid snap.
+6. Desktop remaining: no drag arrange or saved icon positions,
+   no delete-to-recycle-bin, no multi-select, no Recycle Bin /
+   This PC special icons, wallpaper stretch only no fit modes,
+   single monitor desktop. Rename, context menus, wallpaper
+   picker, house background landed Build 4.
 7. System tray flyouts: volume, network, battery, clock
    calendar, action center, quick settings. Settings app still
    opens from launcher for all of these.
@@ -87,10 +101,14 @@ print dialogs, font dialogs, color pickers.
 9. Context menus on taskbar/desktop, drag files to taskbar
    buttons, shake/snap assist (snap itself is DWM, assist
    flyout is Explorer).
-10. Startup apps: Explorer runs Run keys and Startup folder.
-    LRWNT.BAT is the intended replacement and must be audited
-    before first flip so nothing Penny needs silently stops
-    loading. CRITICAL pre-flip checklist item.
+10. Startup apps: Build 4 audits HKCU/HKLM Run keys with
+    StartupApproved disabled state plus user/common Startup
+    folders, writes %LOCALAPPDATA%\LRWNT\startup-audit.txt,
+    flip confirm references it, shell mode launches enabled
+    entries itself once per logon hour marker. Still review
+    the audit on Penny PC before flip; RunOnce, scheduled
+    tasks, and services are Windows, not shell, and keep
+    working regardless.
 11. U button binary update: placeholder. Public release plus
     SHA256 swap per house standard is next unit.
 12. Emergency daemon phase 1 (Rust, pinned, hotkey kill hog):
@@ -107,6 +125,6 @@ print dialogs, font dialogs, color pickers.
 - PANIC shortcut tested in preview: registry untouched in
   preview, Explorer launches.
 - Flip back shortcut present on Desktop before flipping.
-- Startup audit: list Run keys plus Startup folder, decide what
-  LRWNT.BAT must launch.
+- Startup audit reviewed on Penny PC: Run keys plus Startup
+  folders listed in startup-audit.txt, enabled set launches.
 - Penny explicit word to flip. Her only system. No exceptions.

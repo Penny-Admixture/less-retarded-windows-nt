@@ -1,5 +1,7 @@
-// LRWNT shell, Build 3, v0.3.0. Penny order 2026-12-26:
-// Win+X menu always admin, duplicated on start menu.
+// LRWNT shell, Build 4, v0.4.0. Penny order 2026-12-26:
+// Freestanding shell world: own desktop, wallpaper or house
+// background, right-click desktop menu, startup-apps audit and
+// logon launch. Win+X always admin duplicated on start.
 // 2026-12-26. Taskbar, launcher, desktop icons, clock, own tray
 // icon, shell flipper with confirm, watchdog auto-restore,
 // panic restore, gamepad pointer. ASCII only. Plum house visual.
@@ -13,6 +15,8 @@
 //                        and launch Explorer right now
 //   --watchdog <pid>     watch shell pid, auto-restore on crash
 //   --make-shortcuts     Desktop flipper shortcuts
+//   --preview-desktop    windowed desktop test, Explorer stays
+//   --startup-audit      list Run keys + Startup folders, exit
 //   --selftest           print catalog and flip plans, exit
 //
 // NEVER flip Penny shell without her explicit word after rollback
@@ -541,6 +545,10 @@ namespace LrwShell
                 "--flip-to-explorer", launch);
             AddShellButton(flow, "PANIC restore Explorer now",
                 "--panic-restore", launch);
+            AddShellButton(flow, "Desktop preview window...",
+                "--preview-desktop", launch);
+            AddShellButton(flow, "Startup apps audit...",
+                "--startup-audit", launch);
             AddShellButton(flow, "Make Desktop flipper shortcuts",
                 "--make-shortcuts", launch);
             AddShellButton(flow, "Log out", "--logout", launch);
@@ -731,40 +739,299 @@ namespace LrwShell
 
     internal sealed class DesktopForm : Form
     {
-        // Minimal desktop: icons from Desktop folder, double click
-        // opens. Only shown in --shell mode. Explorer desktop
-        // features missing are listed in MISSING.md.
-        public DesktopForm()
+        // Freestanding desktop, Build 4. Shell mode: fullscreen
+        // bottom-most surface, Explorer gone, this IS the desktop.
+        // Preview mode: normal window so Penny can test icons,
+        // wallpaper, and right-click menu while Explorer stays.
+        private readonly bool _shellMode;
+        private Image _wallpaper;
+
+        public DesktopForm(bool shellMode)
         {
-            Text = "LRWNT Desktop";
+            _shellMode = shellMode;
+            Text = shellMode ? "LRWNT Desktop"
+                : "LRWNT Desktop preview - Explorer still running";
             BackColor = Theme.Wash;
-            FormBorderStyle = FormBorderStyle.None;
-            ShowInTaskbar = false;
-            var area = Screen.PrimaryScreen.Bounds;
-            Bounds = new Rectangle(area.Left, area.Top,
-                area.Width, area.Height - 48);
-            var flow = new FlowLayoutPanel
+            ForeColor = Theme.Text;
+            DoubleBuffered = true;
+            if (shellMode)
             {
-                Dock = DockStyle.Fill, AutoScroll = true,
-                FlowDirection = FlowDirection.TopDown,
-                WrapContents = true, BackColor = Theme.Wash,
-                Padding = new Padding(14)
-            };
-            Controls.Add(flow);
+                FormBorderStyle = FormBorderStyle.None;
+                ShowInTaskbar = false;
+                var area = Screen.PrimaryScreen.Bounds;
+                Bounds = new Rectangle(area.Left, area.Top,
+                    area.Width, area.Height - 48);
+            }
+            else
+            {
+                FormBorderStyle = FormBorderStyle.Sizable;
+                ShowInTaskbar = true;
+                Size = new Size(1100, 700);
+                StartPosition = FormStartPosition.CenterScreen;
+            }
+            ContextMenuStrip = BuildMenu();
+            Resize += (s, e) => LayoutIcons();
+            LoadWallpaper();
+            RefreshIcons();
+            if (shellMode) SendToBack();
+        }
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            if (_wallpaper != null)
+            {
+                e.Graphics.DrawImage(_wallpaper, ClientRectangle);
+                return;
+            }
+            // House background: plum gradient, big title, no
+            // picture needed. Sleek modern house style.
+            using (var brush = new System.Drawing.Drawing2D.
+                LinearGradientBrush(ClientRectangle, Theme.Wash,
+                Theme.Panel,
+                System.Drawing.Drawing2D.
+                LinearGradientMode.ForwardDiagonal))
+                e.Graphics.FillRectangle(brush, ClientRectangle);
+            using (var f = new Font("Segoe UI", 42,
+                FontStyle.Bold))
+            using (var b = new SolidBrush(Color.FromArgb(
+                70, Theme.Accent)))
+                e.Graphics.DrawString("LESS RETARDED\nWINDOWS NT",
+                    f, b, ClientSize.Width - 620,
+                    ClientSize.Height - 220);
+            using (var f = new Font("Segoe UI", 13,
+                FontStyle.Bold))
+            using (var b = new SolidBrush(Theme.Muted))
+                e.Graphics.DrawString(
+                    "Windows 2002 - right-click desktop for menu",
+                    f, b, ClientSize.Width - 620,
+                    ClientSize.Height - 90);
+        }
+
+        private string ConfigText()
+        {
+            string cfg = Path.Combine(Paths.StateDir, "config.txt");
+            return File.Exists(cfg) ? File.ReadAllText(cfg) : "";
+        }
+
+        private void LoadWallpaper()
+        {
+            if (_wallpaper != null)
+            { _wallpaper.Dispose(); _wallpaper = null; }
+            string setting = DesktopCore.WallpaperSetting(
+                ConfigText());
+            bool exists = setting.Length > 0 &&
+                File.Exists(setting);
+            if (DesktopCore.UseHouseBackground(setting, exists))
+                return;
+            try { _wallpaper = Image.FromFile(setting); }
+            catch { _wallpaper = null; }
+        }
+
+        private void SaveWallpaperSetting(string value)
+        {
+            string cfg = Path.Combine(Paths.StateDir, "config.txt");
+            var lines = new List<string>();
+            foreach (string raw in ConfigText().Split('\n'))
+                if (!raw.Trim().StartsWith("wallpaper=",
+                    StringComparison.OrdinalIgnoreCase) &&
+                    raw.Trim().Length > 0)
+                    lines.Add(raw.Trim());
+            lines.Add("wallpaper=" + value);
+            File.WriteAllText(cfg, string.Join("\n", lines) + "\n");
+            LoadWallpaper();
+            Invalidate();
+        }
+
+        public void RefreshIcons()
+        {
+            var old = new List<Control>();
+            foreach (Control c in Controls) old.Add(c);
+            Controls.Clear();
+            foreach (var c in old) c.Dispose();
+            var entries = new List<string>();
             try
             {
-                foreach (string p in Directory.GetFileSystemEntries(
-                    Paths.Desktop))
-                {
-                    string path = p;
-                    var b = Theme.Btn(Path.GetFileName(p), 10);
-                    b.Size = new Size(170, 54);
-                    b.DoubleClick += (s, e) => LaunchPath(path, "");
-                    flow.Controls.Add(b);
-                }
+                entries.AddRange(Directory.GetFileSystemEntries(
+                    Paths.Desktop));
+                string common = Environment.GetFolderPath(
+                    Environment.SpecialFolder.CommonDesktopDirectory);
+                if (!string.IsNullOrEmpty(common) &&
+                    Directory.Exists(common))
+                    entries.AddRange(
+                        Directory.GetFileSystemEntries(common));
             }
             catch { }
-            SendToBack();
+            entries.Sort((a, b) => DesktopCore.Compare(
+                Path.GetFileName(a), Directory.Exists(a),
+                Path.GetFileName(b), Directory.Exists(b)));
+            foreach (string p in entries)
+            {
+                string path = p;
+                var b = new Button
+                {
+                    Text = DesktopCore.Label(Path.GetFileName(p)),
+                    Font = Theme.F(9), ForeColor = Theme.Text,
+                    BackColor = Color.FromArgb(120, Theme.Panel),
+                    FlatStyle = FlatStyle.Flat,
+                    Size = new Size(104, 92),
+                    TextAlign = ContentAlignment.BottomCenter,
+                    TextImageRelation =
+                        TextImageRelation.ImageAboveText,
+                    Cursor = Cursors.Hand
+                };
+                b.FlatAppearance.BorderColor = Theme.Border;
+                b.FlatAppearance.BorderSize = 1;
+                try
+                {
+                    Icon icon = Icon.ExtractAssociatedIcon(p);
+                    if (icon != null)
+                        b.Image = icon.ToBitmap();
+                }
+                catch { }
+                b.DoubleClick += (s, e) => LaunchPath(path, "");
+                var menu = new ContextMenuStrip();
+                menu.Items.Add("Open", null,
+                    (s, e) => LaunchPath(path, ""));
+                menu.Items.Add("Open containing folder", null,
+                    (s, e) => LaunchPath(
+                        Path.GetDirectoryName(path), ""));
+                menu.Items.Add("Rename...", null,
+                    (s, e) => RenameIcon(path));
+                menu.Items.Add("Refresh desktop", null,
+                    (s, e) => RefreshIcons());
+                b.ContextMenuStrip = menu;
+                Controls.Add(b);
+            }
+            LayoutIcons();
+        }
+
+        private void LayoutIcons()
+        {
+            int rows = DesktopCore.RowsFor(ClientSize.Height,
+                100, 14);
+            for (int i = 0; i < Controls.Count; i++)
+            {
+                int x, y;
+                DesktopCore.GridPos(i, rows, 112, 100, 14,
+                    out x, out y);
+                Controls[i].Location = new Point(x, y);
+            }
+        }
+
+        private void RenameIcon(string path)
+        {
+            string current = Path.GetFileName(path);
+            using (var f = new Form
+            {
+                Text = "Rename", Size = new Size(420, 150),
+                FormBorderStyle = FormBorderStyle.FixedToolWindow,
+                StartPosition = FormStartPosition.CenterScreen,
+                BackColor = Theme.Wash, ForeColor = Theme.Text
+            })
+            {
+                var box = new TextBox
+                {
+                    Text = current, Font = Theme.F(12),
+                    Location = new Point(12, 16),
+                    Size = new Size(380, 30)
+                };
+                var ok = Theme.Btn("Rename", 12);
+                ok.Size = new Size(110, 38);
+                ok.Location = new Point(282, 60);
+                ok.DialogResult = DialogResult.OK;
+                f.Controls.Add(box);
+                f.Controls.Add(ok);
+                f.AcceptButton = ok;
+                if (f.ShowDialog() != DialogResult.OK) return;
+                string name = box.Text.Trim();
+                if (name.Length == 0 || name == current) return;
+                try
+                {
+                    string dest = Path.Combine(
+                        Path.GetDirectoryName(path), name);
+                    if (Directory.Exists(path))
+                        Directory.Move(path, dest);
+                    else File.Move(path, dest);
+                    RefreshIcons();
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("Rename failed: " +
+                        ex.Message, "LRWNT Desktop");
+                }
+            }
+        }
+
+        private ContextMenuStrip BuildMenu()
+        {
+            var menu = new ContextMenuStrip();
+            foreach (string item in DesktopCore.MenuItems())
+            {
+                if (item == "-")
+                { menu.Items.Add(new ToolStripSeparator()); continue; }
+                string label = item;
+                menu.Items.Add(label, null,
+                    (s, e) => MenuAction(label));
+            }
+            return menu;
+        }
+
+        private void MenuAction(string label)
+        {
+            if (label == "Refresh desktop") RefreshIcons();
+            else if (label == "Open Desktop folder")
+                LaunchPath(Paths.Desktop, "");
+            else if (label == "New folder") NewItem(true);
+            else if (label == "New text file") NewItem(false);
+            else if (label == "Launcher (START)")
+                Program.DesktopAction("launcher");
+            else if (label == "Win+X menu")
+                Program.DesktopAction("winx");
+            else if (label == "Terminal (always admin)")
+                LaunchPath("wt.exe", "", true);
+            else if (label == "Run...")
+                Program.RunMode("--run");
+            else if (label == "Choose wallpaper...")
+            {
+                using (var d = new OpenFileDialog
+                {
+                    Title = "Choose wallpaper",
+                    Filter = "Images|*.jpg;*.jpeg;*.png;*.bmp"
+                })
+                    if (d.ShowDialog() == DialogResult.OK)
+                        SaveWallpaperSetting(d.FileName);
+            }
+            else if (label == "House background")
+                SaveWallpaperSetting("house");
+            else if (label == "Startup apps audit...")
+                Program.RunMode("--startup-audit");
+            else if (label == "Flip back to Explorer...")
+                Program.FlipFlow(false);
+            else if (label == "PANIC restore Explorer now")
+                Program.PanicRestore();
+        }
+
+        private void NewItem(bool folder)
+        {
+            string baseName = folder ? "New folder" : "New text file";
+            string ext = folder ? "" : ".txt";
+            string dest = Path.Combine(Paths.Desktop,
+                baseName + ext);
+            int n = 2;
+            while (File.Exists(dest) || Directory.Exists(dest))
+                dest = Path.Combine(Paths.Desktop,
+                    baseName + " " + n++ + ext);
+            try
+            {
+                if (folder) Directory.CreateDirectory(dest);
+                else File.WriteAllText(dest, "");
+                RefreshIcons();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Create failed: " + ex.Message,
+                    "LRWNT Desktop");
+            }
         }
 
         public static void LaunchPath(string target, string args,
@@ -778,8 +1045,6 @@ namespace LrwShell
                     Arguments = args ?? "",
                     UseShellExecute = true
                 };
-                // Always admin entries: runas verb, UAC prompt
-                // is Windows asking, never a non-admin duplicate.
                 if (elevated) psi.Verb = "runas";
                 if (target.EndsWith(".bat",
                     StringComparison.OrdinalIgnoreCase))
@@ -812,7 +1077,7 @@ namespace LrwShell
         public TaskbarForm(bool shellMode)
         {
             _shellMode = shellMode;
-            Text = "LRWNT Taskbar v0.3.0 Build 3";
+            Text = "LRWNT Taskbar v0.4.0 Build 4";
             BackColor = Theme.Panel;
             ForeColor = Theme.Text;
             FormBorderStyle = FormBorderStyle.None;
@@ -849,7 +1114,7 @@ namespace LrwShell
             u.Size = new Size(36, 40);
             u.Location = new Point(area.Width - 220, 4);
             u.Click += (s, e) => MessageBox.Show(
-                "LRWNT v0.3.0 Build 3. U binary update lands " +
+                "LRWNT v0.4.0 Build 4. U binary update lands " +
                 "with first public release. For now: git pull " +
                 "plus run.bat in less-retarded-windows-nt.",
                 "LRWNT");
@@ -866,6 +1131,12 @@ namespace LrwShell
 
             _launcher = new LauncherForm(OnLaunch);
             _winx = new WinXForm(OnLaunch);
+            Program.DesktopAction = what =>
+            {
+                if (what == "launcher")
+                { _launcher.Show(); _launcher.Activate(); }
+                if (what == "winx") _winx.Toggle();
+            };
             start.Click += (s, e) =>
             {
                 if (_launcher.Visible) _launcher.Hide();
@@ -1075,8 +1346,130 @@ namespace LrwShell
         }
     }
 
+    // Startup apps: Explorer normally runs Run keys and Startup
+    // folders at logon. Freestanding shell must do it itself.
+    internal static class StartupApps
+    {
+        public static List<StartupEntry> Collect()
+        {
+            var list = new List<StartupEntry>();
+            AddRun(list, Registry.CurrentUser, "HKCU Run",
+                @"Software\Microsoft\Windows\CurrentVersion\Run",
+                @"Software\Microsoft\Windows\CurrentVersion\" +
+                @"Explorer\StartupApproved\Run");
+            AddRun(list, Registry.LocalMachine, "HKLM Run",
+                @"Software\Microsoft\Windows\CurrentVersion\Run",
+                @"Software\Microsoft\Windows\CurrentVersion\" +
+                @"Explorer\StartupApproved\Run");
+            AddFolder(list, Environment.GetFolderPath(
+                Environment.SpecialFolder.Startup),
+                "User Startup folder");
+            AddFolder(list, Environment.GetFolderPath(
+                Environment.SpecialFolder.CommonStartup),
+                "Common Startup folder");
+            return StartupCore.Dedupe(list);
+        }
+
+        private static void AddRun(List<StartupEntry> list,
+            RegistryKey root, string source, string keyPath,
+            string approvedPath)
+        {
+            try
+            {
+                using (var k = root.OpenSubKey(keyPath))
+                using (var a = root.OpenSubKey(approvedPath))
+                {
+                    if (k == null) return;
+                    foreach (string name in k.GetValueNames())
+                    {
+                        byte[] approved = a == null ? null
+                            : a.GetValue(name) as byte[];
+                        list.Add(new StartupEntry
+                        {
+                            Source = source, Name = name,
+                            Command = (k.GetValue(name) ?? "")
+                                .ToString(),
+                            Enabled = StartupCore
+                                .ApprovedEnabled(approved)
+                        });
+                    }
+                }
+            }
+            catch { }
+        }
+
+        private static void AddFolder(List<StartupEntry> list,
+            string folder, string source)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(folder) ||
+                    !Directory.Exists(folder)) return;
+                foreach (string p in
+                    Directory.GetFileSystemEntries(folder))
+                    list.Add(new StartupEntry
+                    {
+                        Source = source,
+                        Name = Path.GetFileName(p),
+                        Command = p, Enabled = true
+                    });
+            }
+            catch { }
+        }
+
+        public static string WriteAudit()
+        {
+            string report = StartupCore.Report(Collect(),
+                DateTime.Now.ToString("yyyy-MM-dd HH:mm"));
+            string path = Path.Combine(Paths.StateDir,
+                "startup-audit.txt");
+            File.WriteAllText(path, report);
+            return path;
+        }
+
+        // Shell mode only, once per logon session. Marker keyed
+        // to logon-ish boot time so shell restart does not
+        // relaunch everything.
+        public static void LaunchAtLogon()
+        {
+            string marker = Path.Combine(Paths.StateDir,
+                "startup-launched.txt");
+            string stamp = DateTime.Now.ToString("yyyyMMddHH");
+            try
+            {
+                if (File.Exists(marker) &&
+                    File.ReadAllText(marker).Trim() == stamp)
+                    return;
+                File.WriteAllText(marker, stamp);
+            }
+            catch { }
+            foreach (var e in Collect())
+            {
+                if (!StartupCore.ShouldLaunch(e)) continue;
+                try
+                {
+                    if (e.Command.Contains("\\") &&
+                        (File.Exists(e.Command) ||
+                         Directory.Exists(e.Command)))
+                        DesktopForm.LaunchPath(e.Command, "");
+                    else
+                        Process.Start(new ProcessStartInfo
+                        {
+                            FileName = "cmd.exe",
+                            Arguments = "/c start \"\" " + e.Command,
+                            UseShellExecute = false,
+                            CreateNoWindow = true
+                        });
+                }
+                catch { }
+            }
+        }
+    }
+
     internal static class Program
     {
+        // Desktop menu reaches launcher/Win+X owned by taskbar.
+        public static Action<string> DesktopAction = delegate { };
         [STAThread]
         private static void Main(string[] args)
         {
@@ -1114,12 +1507,26 @@ namespace LrwShell
                 FlipFlow(false);
                 return;
             }
+            if (mode == "--startup-audit")
+            {
+                string path = StartupApps.WriteAudit();
+                MessageBox.Show(File.ReadAllText(path) +
+                    "\nSaved: " + path, "LRWNT startup audit");
+                return;
+            }
             bool shellMode = mode == "--shell";
             if (shellMode)
             {
                 SpawnWatchdog();
-                var desktop = new DesktopForm();
+                StartupApps.WriteAudit();
+                var desktop = new DesktopForm(true);
                 desktop.Show();
+                StartupApps.LaunchAtLogon();
+            }
+            if (mode == "--preview-desktop")
+            {
+                var preview = new DesktopForm(false);
+                preview.Show();
             }
             Application.Run(new TaskbarForm(shellMode));
         }
@@ -1132,6 +1539,14 @@ namespace LrwShell
             else if (mode == "--make-shortcuts")
                 MakeShortcuts(true);
             else if (mode == "--run") new RunForm().ShowRun();
+            else if (mode == "--startup-audit")
+            {
+                string path = StartupApps.WriteAudit();
+                MessageBox.Show(File.ReadAllText(path) +
+                    "\nSaved: " + path, "LRWNT startup audit");
+            }
+            else if (mode == "--preview-desktop")
+                new DesktopForm(false).Show();
             else if (mode == "--shutdown") PowerFlow("shutdown");
             else if (mode == "--restart") PowerFlow("restart");
             else if (mode == "--logoff" || mode == "--logout")
@@ -1181,7 +1596,16 @@ namespace LrwShell
                     current, "LRWNT flipper");
                 return;
             }
-            var r = MessageBox.Show(plan.ConfirmText,
+            string confirm = plan.ConfirmText;
+            if (toLrwnt)
+            {
+                string auditPath = StartupApps.WriteAudit();
+                confirm += "\n\nStartup audit written: " +
+                    auditPath + "\nLRWNT will launch enabled " +
+                    "startup apps itself at logon. Review the " +
+                    "audit first if you have not.";
+            }
+            var r = MessageBox.Show(confirm,
                 "LRWNT flipper", MessageBoxButtons.YesNo,
                 MessageBoxIcon.Warning);
             if (r != DialogResult.Yes) return;
@@ -1317,7 +1741,7 @@ namespace LrwShell
         private static void SelfTest()
         {
             var sb = new StringBuilder();
-            sb.AppendLine("LRWNT shell v0.3.0 Build 3 selftest");
+            sb.AppendLine("LRWNT shell v0.4.0 Build 4 selftest");
             sb.AppendLine("current shell: " + ShellReg.Current());
             foreach (var e in Catalog.Default())
                 sb.AppendLine(e.Group + " | " + e.Name + " | " +

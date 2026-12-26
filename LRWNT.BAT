@@ -8,10 +8,11 @@ kill C:\Program Files\Ace\Ace\Application\ace.exe
 commit_free_floor_gb 4
 named_min_private_mb 512
 #
-# shell, Build 2 first attempt 2026-12-26
+# shell, Build 4 freestanding desktop 2026-12-26
 component taskbar
 component launcher
-component desktop-icons
+component desktop
+component startup-apps
 component gamepad-pointer
 component watchdog
 #
