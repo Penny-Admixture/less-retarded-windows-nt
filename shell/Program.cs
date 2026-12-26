@@ -297,37 +297,34 @@ namespace LrwShell
             _prevButtons = g.Buttons;
             if ((pressed & BTN_BACK) != 0) Toggle();
             if (!Enabled) return;
-            if ((pressed & BTN_A) != 0 ||
-                (pressed & BTN_START) != 0)
-                Click(Native.MOUSE_LEFTDOWN, Native.MOUSE_LEFTUP);
-            if ((pressed & BTN_B) != 0)
-                Click(Native.MOUSE_RIGHTDOWN,
-                    Native.MOUSE_RIGHTUP);
-            // RT drag: hold left button while trigger pulled.
-            bool wantDrag = g.RightTrigger > 120;
-            if (wantDrag && !_dragging)
+            // A held = left button held, so hold A to drag.
+            bool aDown = (g.Buttons & BTN_A) != 0 ||
+                (g.Buttons & BTN_START) != 0;
+            if (aDown && !_dragging)
             {
                 Native.mouse_event(Native.MOUSE_LEFTDOWN, 0, 0, 0,
                     IntPtr.Zero);
                 _dragging = true;
             }
-            if (!wantDrag && _dragging)
+            if (!aDown && _dragging)
             {
                 Native.mouse_event(Native.MOUSE_LEFTUP, 0, 0, 0,
                     IntPtr.Zero);
                 _dragging = false;
             }
+            if ((pressed & BTN_B) != 0)
+                Click(Native.MOUSE_RIGHTDOWN,
+                    Native.MOUSE_RIGHTUP);
+            // Triggers are analog speed, Penny 2026-12-26:
+            // LT slows for dial-in, RT guns to vicinity.
+            double speed = TriggerSpeed.Multiplier(
+                g.LeftTrigger, g.RightTrigger);
+            Magnifier.Update(g.LeftTrigger > 40);
             double lx = g.ThumbLX / 32767.0;
             double ly = g.ThumbLY / 32767.0;
-            // LT held: left stick scrolls instead of moving.
-            if (g.LeftTrigger > 120)
             {
-                Scroll(ly * 8.0);
-            }
-            else
-            {
-                _fracX += Curve(lx);
-                _fracY += Curve(-ly);
+                _fracX += Curve(lx) * speed;
+                _fracY += Curve(-ly) * speed;
                 int dx = (int)_fracX, dy = (int)_fracY;
                 _fracX -= dx; _fracY -= dy;
                 if (dx != 0 || dy != 0)
@@ -367,6 +364,66 @@ namespace LrwShell
         }
     }
 
+
+    // Optional magnifying lens while LT held, default off.
+    // Enable with magnifier=on in %LOCALAPPDATA%\LRWNT\config.txt
+    internal static class Magnifier
+    {
+        private static Form _form;
+        private static PictureBox _box;
+        private static bool? _enabled;
+        public static bool Enabled
+        {
+            get
+            {
+                if (_enabled == null)
+                {
+                    string cfg = Path.Combine(Paths.StateDir,
+                        "config.txt");
+                    _enabled = File.Exists(cfg) &&
+                        TriggerSpeed.MagnifierEnabled(
+                            File.ReadAllText(cfg));
+                }
+                return _enabled.Value;
+            }
+        }
+        public static void Update(bool ltHeld)
+        {
+            if (!Enabled) return;
+            if (!ltHeld)
+            {
+                if (_form != null) _form.Hide();
+                return;
+            }
+            if (_form == null)
+            {
+                _box = new PictureBox
+                { Dock = DockStyle.Fill,
+                  SizeMode = PictureBoxSizeMode.StretchImage };
+                _form = new Form
+                {
+                    Text = "LRWNT magnifier",
+                    FormBorderStyle = FormBorderStyle.FixedToolWindow,
+                    Size = new Size(360, 360), TopMost = true,
+                    ShowInTaskbar = false,
+                    StartPosition = FormStartPosition.Manual,
+                    Location = new Point(12, 12)
+                };
+                _form.Controls.Add(_box);
+            }
+            Point p;
+            if (!Native.GetCursorPos(out p)) return;
+            var bmp = new Bitmap(120, 120);
+            using (var gr = Graphics.FromImage(bmp))
+                gr.CopyFromScreen(p.X - 60, p.Y - 60, 0, 0,
+                    new Size(120, 120));
+            var old = _box.Image;
+            _box.Image = bmp;
+            if (old != null) old.Dispose();
+            if (!_form.Visible) _form.Show();
+        }
+    }
+
     internal sealed class LauncherForm : Form
     {
         public LauncherForm(Action<string> launch)
@@ -398,8 +455,9 @@ namespace LrwShell
             var help = new Label
             {
                 Text = "Gamepad: left stick pointer, A click, " +
-                    "B right click, RT drag, right stick scroll, " +
-                    "LT+stick scroll, LB/RB page, Start confirm, " +
+                    "B right click, hold A drag, LT analog slow " +
+                    "dial-in, RT analog fast gun, right stick " +
+                    "scroll, LB/RB page, Start confirm, " +
                     "Back or Ctrl+Alt+G toggle pointer. " +
                     "Ctrl+Alt+E panic Explorer.",
                 Font = Theme.F(9), ForeColor = Theme.Muted,

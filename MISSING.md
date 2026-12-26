@@ -25,10 +25,13 @@ write it here, fix in order of pain.
   click opens. No drag arrange, no rename, no context menu yet.
 - Gamepad pointer, system-wide while shell runs: left stick
   pointer with precision curve (fine near center, fast at edge),
-  A left click, B right click, Start confirm, RT drag hold,
-  right stick scroll, LT plus left stick scroll, LB/RB page
+  A left click, B right click, Start confirm, hold A drag,
+  LT analog slow dial-in, RT analog fast gun to vicinity,
+  release returns normal, right stick scroll, LB/RB page
   scroll, Back button or Ctrl+Alt+G toggles, PAD ON/OFF shown on
-  taskbar, controls advertised in launcher help.
+  taskbar, controls advertised in launcher help. Optional magnifying
+  lens while LT held, default off, enable magnifier=on in
+  %LOCALAPPDATA%\LRWNT\config.txt.
 - Flipper: Desktop shortcuts Flip to LRWNT, Flip back to
   Explorer, PANIC restore Explorer, taskbar preview. Confirm
   dialog says are you fucking sure bro, shows current and new

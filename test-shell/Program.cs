@@ -104,6 +104,27 @@ internal static class Program
         Check(GamepadCurve.Curve(0.6) > GamepadCurve.Curve(0.3) * 3,
             "pad curve nonlinear");
 
+        Check(Math.Abs(TriggerSpeed.Multiplier(0,0)-1.0)<0.001,
+            "trigger release normal");
+        Check(TriggerSpeed.Multiplier(255,0) < 0.2,
+            "LT full slow dial-in");
+        Check(TriggerSpeed.Multiplier(0,255) > 3.9,
+            "RT full fast gun");
+        Check(TriggerSpeed.Multiplier(128,0) >
+            TriggerSpeed.Multiplier(255,0) &&
+            TriggerSpeed.Multiplier(128,0) < 1.0,
+            "LT analog proportional");
+        Check(TriggerSpeed.Multiplier(0,128) > 1.0 &&
+            TriggerSpeed.Multiplier(0,128) <
+            TriggerSpeed.Multiplier(0,255),
+            "RT analog proportional");
+        Check(!TriggerSpeed.MagnifierEnabled(""),
+            "magnifier default off");
+        Check(TriggerSpeed.MagnifierEnabled("magnifier=on"),
+            "magnifier opt in");
+        Check(!TriggerSpeed.MagnifierEnabled(
+            "magnifier=on\nmagnifier=off"),
+            "magnifier last wins off");
         Console.WriteLine("checks pass=" + _pass +
             " fail=" + _fail);
         return _fail == 0 ? 0 : 1;

@@ -279,3 +279,51 @@ namespace LrwShell
         }
     }
 }
+
+namespace LrwShell
+{
+    public static class TriggerSpeed
+    {
+        // Penny trigger idea 2026-12-26, configurable, analog
+        // proportional not binary. Left trigger slows pointer
+        // for precision dial-in, right trigger speeds pointer
+        // to gun to the vicinity, release returns normal.
+        // Trigger values 0..255. LT full = 0.15x, RT full = 4x.
+        // Both pulled: effects multiply, can cancel to near 1x.
+        public static double Multiplier(int leftTrigger,
+            int rightTrigger)
+        {
+            double lt = Clamp01(leftTrigger / 255.0);
+            double rt = Clamp01(rightTrigger / 255.0);
+            double slow = 1.0 - 0.85 * lt;
+            double fast = 1.0 + 3.0 * rt;
+            return slow * fast;
+        }
+
+        private static double Clamp01(double v)
+        {
+            if (v < 0) return 0;
+            if (v > 1) return 1;
+            return v;
+        }
+
+        // Magnifier while LT held: optional, default off until
+        // Penny tries it. Config line magnifier=on enables.
+        public static bool MagnifierEnabled(string configText)
+        {
+            if (string.IsNullOrEmpty(configText)) return false;
+            bool on = false;
+            foreach (string raw in configText.Split('\n'))
+            {
+                string line = raw.Trim();
+                if (line.Equals("magnifier=on",
+                    StringComparison.OrdinalIgnoreCase))
+                    on = true;
+                if (line.Equals("magnifier=off",
+                    StringComparison.OrdinalIgnoreCase))
+                    on = false;
+            }
+            return on;
+        }
+    }
+}
