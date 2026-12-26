@@ -140,3 +140,13 @@ See PLAN.md for the full phased plan and STATE.json for status.
   verify then commit then push after every unit.
 - The mouse is the boss. The human interface is not one process
   among 600 competing with a leaking browser. They are not peers.
+
+
+## Build 2 shell first attempt, v0.2.0, 2026-12-26
+
+Run run.bat: tests, build, taskbar preview alongside Explorer.
+Launcher features house apps. Desktop flipper shortcuts via
+make-desktop-shortcuts.bat. PANIC restore and Ctrl+Alt+E rescue.
+Gamepad pointer system-wide while shell runs. See MISSING.md for
+honest enumeration vs Explorer. Never flip without rollback
+proven and Penny explicit word.

@@ -1,4 +1,5 @@
 {
+  "build": 2,
   "created": "2026-12-24",
   "house_visual": {
     "accent": "#8E6FB8",
@@ -10,13 +11,16 @@
   },
   "joke_binary": "LRWNT.COM",
   "not_verified": [
-    "cargo check: no Rust toolchain on VM (cargo not found 2026-12-24)",
-    "Windows APIs: cfg-gated scaffold only, needs PC build and synthetic leaker test"
+    "live GUI on Penny PC",
+    "AppBar reservation",
+    "XInput gamepad on her controller",
+    "registry flip and logout, gated on her word",
+    "tray host for other apps, missing"
   ],
   "origin_incident": "2026-12-24 Ace browser leak: 638 ace.exe, 74 GB private, mouse frozen, Ctrl+Alt+Delete black screen, twice in one morning",
-  "phase": 1,
+  "phase": 2,
   "phase2_switcher": "Penny alt-tab carousel: Alt+Tab cycles windows within app group on 3D carousel, live DWM thumbnails; Shift+Alt+Tab cycles app groups",
-  "phase_name": "emergency daemon",
+  "phase_name": "shell first attempt",
   "project": "less-retarded-windows-nt",
   "repo": "https://github.com/Penny-Admixture/less-retarded-windows-nt",
   "rules": [
@@ -28,7 +32,7 @@
     "mouse is the boss"
   ],
   "short_name": "LRWNT",
-  "status": "scaffold landing to repo main; Penny said go 2026-12-24 08:00 EST, blocker cleared",
+  "status": "Build 2 shell first attempt: taskbar, launcher house apps, desktop icons, clock, own tray, flipper confirm, watchdog auto-restore, panic Ctrl+Alt+E, gamepad pointer. Preview alongside Explorer. NEVER flip without Penny explicit word after rollback proven.",
   "units": [
     {
       "id": 1,
@@ -59,13 +63,20 @@
       "id": 6,
       "name": "installer + first public release + live U test",
       "state": "planned"
+    },
+    {
+      "id": 7,
+      "name": "shell first attempt taskbar launcher flipper watchdog gamepad",
+      "state": "built VM, PC preview pending"
     }
   ],
   "vaporwave_face": "Windows 2002",
   "verified": [
-    "repo public, default branch main, initial commit a27e431, README windows 2002 (GitHub page fetch 2026-12-24)",
-    "Penny approval to land staging and push main 2026-12-24 08:00 EST"
+    "31 core checks pass VM 2026-12-26",
+    "shell build 0 warnings 0 errors VM dotnet 8",
+    "repo public main scaffold 08248b4"
   ],
+  "version": "0.2.0",
   "visibility": "public",
   "visibility_reason": "binary U updates wanted from the start"
 }

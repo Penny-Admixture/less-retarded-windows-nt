@@ -1,0 +1,108 @@
+# MISSING.md -- LRWNT shell vs Explorer, enumerated honestly
+
+Build 2, v0.2.0, 2026-12-26. First attempt. This file is the
+enumeration Penny asked for: start using it, find what is missing,
+write it here, fix in order of pain.
+
+## What the shell provides now
+
+- Taskbar at bottom, AppBar edge reservation, plum house visual.
+- START button and launcher: Windows start-menu shape, contents
+  only stuff Penny cares about. House apps featured first: Less
+  Retarded PowerShell, Less Retarded File Manager, TreeSize,
+  Goose QT, Cloud Fastlane, Diffusion Runner, Blackbox API,
+  Finn Game, Projects and Desktop folders. System: Explorer
+  fallback, Task Manager, Settings, Command Prompt, Registry
+  Editor, Notepad. Editable via %LOCALAPPDATA%\LRWNT\launcher.txt
+  (Name | Group | Path | Args). Missing targets show not found,
+  never a dead click.
+- Running windows as taskbar buttons: click activate/restore,
+  right-click close/minimize. Refresh every second.
+- Clock with date. Tiny U button upper area of taskbar (binary
+  update lands with first public release; placeholder says so).
+- Own tray icon with menu: launcher, panic restore, flip back.
+- Desktop icons in shell mode: Desktop folder entries, double
+  click opens. No drag arrange, no rename, no context menu yet.
+- Gamepad pointer, system-wide while shell runs: left stick
+  pointer with precision curve (fine near center, fast at edge),
+  A left click, B right click, Start confirm, RT drag hold,
+  right stick scroll, LT plus left stick scroll, LB/RB page
+  scroll, Back button or Ctrl+Alt+G toggles, PAD ON/OFF shown on
+  taskbar, controls advertised in launcher help.
+- Flipper: Desktop shortcuts Flip to LRWNT, Flip back to
+  Explorer, PANIC restore Explorer, taskbar preview. Confirm
+  dialog says are you fucking sure bro, shows current and new
+  shell values, logs out on yes. Registry backup written to
+  %LOCALAPPDATA%\LRWNT\shell-backup.txt before every change.
+- Watchdog: shell spawns watchdog child. Shell crash or crash
+  on login (no stable marker in 45 seconds) auto-restores
+  explorer.exe in registry and launches Explorer. Ctrl+Alt+E
+  panic hotkey does the same instantly, no confirm.
+- Preview mode: taskbar runs alongside Explorer, touches no
+  registry. This is the daily-driver-safe way to test.
+
+## What keeps working without Explorer, and why
+
+File open/save pickers are NOT Explorer. They are comdlg32 /
+Common Item Dialog, part of Windows itself, called by each app.
+They keep working under a custom shell, with the same places
+bar and recent files. Same for: normal apps (Win32 citizens),
+Alt+Tab (Windows itself, until our carousel replaces it),
+Win+L lock, Ctrl+Alt+Delete secure desktop, DWM window frames,
+notifications from apps that use the Windows notification API
+(they queue; the toast surface is Explorer-hosted, see below),
+print dialogs, font dialogs, color pickers.
+
+## Missing vs Explorer, in pain order
+
+1. Tray host: other apps tray icons do NOT appear. Hosting
+   Shell_NotifyIcon is a real protocol (hidden window, icon
+   messages, balloon forwarding). Our own icon shows; Discord,
+   Steam, cloud-fastlane tray icons do not. Biggest daily gap.
+2. Toast notifications surface: Windows queues them, Explorer
+   draws them. No toasts in shell mode yet.
+3. Alt+Tab carousel: Penny two-level design (within app group
+   3D carousel, Shift+Alt+Tab between groups) not built.
+   Windows built-in Alt+Tab still works meanwhile.
+4. Start menu search: launcher is a fixed list, no type-to-find
+   across installed apps, no pinned/recent, no jump lists.
+5. Taskbar polish: no window thumbnails on hover, no grouping,
+   no pinning, no badges/progress, no multi-monitor taskbars,
+   no auto-hide, no right-click taskbar menu, clock click does
+   nothing (no calendar flyout).
+6. Desktop: no drag/arrange/rename/delete/context menu, no
+   wallpaper picker (wallpaper itself is DWM/registry and
+   stays), no recycle bin icon behavior, no icon grid snap.
+7. System tray flyouts: volume, network, battery, clock
+   calendar, action center, quick settings. Settings app still
+   opens from launcher for all of these.
+8. Explorer windows themselves: file browsing is Less Retarded
+   File Manager job now; Explorer still launchable as fallback.
+   Shell namespace extensions, Libraries, This PC view gone
+   unless Explorer opened.
+9. Context menus on taskbar/desktop, drag files to taskbar
+   buttons, shake/snap assist (snap itself is DWM, assist
+   flyout is Explorer).
+10. Startup apps: Explorer runs Run keys and Startup folder.
+    LRWNT.BAT is the intended replacement and must be audited
+    before first flip so nothing Penny needs silently stops
+    loading. CRITICAL pre-flip checklist item.
+11. U button binary update: placeholder. Public release plus
+    SHA256 swap per house standard is next unit.
+12. Emergency daemon phase 1 (Rust, pinned, hotkey kill hog):
+    scaffold core only, not merged into shell yet.
+13. Accessibility: narrator/magnifier are Windows, keep working;
+    our taskbar has no screen-reader labels yet.
+14. IME/language indicator, pen/touch keyboard button, widgets,
+    search box, Copilot button: absent, mostly on purpose.
+
+## Pre-flip checklist, never skip
+
+- Preview mode used for a real session, taskbar/launcher/gamepad
+  verified on Penny PC.
+- PANIC shortcut tested in preview: registry untouched in
+  preview, Explorer launches.
+- Flip back shortcut present on Desktop before flipping.
+- Startup audit: list Run keys plus Startup folder, decide what
+  LRWNT.BAT must launch.
+- Penny explicit word to flip. Her only system. No exceptions.

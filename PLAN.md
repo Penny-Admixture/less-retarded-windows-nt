@@ -150,3 +150,21 @@ Phase 1 units (SPIT and COMMIT, verify-commit-push each):
 - PC: build via run.bat, synthetic leaker test, hotkey kill test,
   watchdog threshold test, tray screenshot proof, live U update test.
 - Every unit: verify, commit, push, update STATE.json.
+
+
+## Build 2 -- Shell first attempt, 2026-12-26
+
+Penny order: taskbar, launcher copying Windows shape with house
+apps featured, desktop flipper shortcut with are-you-sure confirm,
+watchdog auto-restore, panic restore, enumerate missing vs
+Explorer in MISSING.md. Gamepad pointer added same night: left
+stick precision curve, A click, B right click, RT drag, right
+stick scroll, LT scroll modifier, LB/RB page, Start confirm,
+Back or Ctrl+Alt+G toggle, controls advertised in launcher.
+
+Implementation note: shell is C# WinForms, house-proven stack
+(LRP, LRFM), builds and tests on VM. Rust emergency daemon stays
+phase 1 scaffold, merges later. File pickers are comdlg32/Common
+Item Dialog in Windows itself, not Explorer, keep working.
+Preview mode runs alongside Explorer, touches no registry.
+Flip gated: rollback proven plus Penny explicit word, always.
