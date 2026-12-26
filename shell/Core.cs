@@ -14,6 +14,12 @@ namespace LrwShell
         public string[] Candidates = new string[0];
         public string Args = "";
         public bool HouseApp;
+        // Always admin, Penny 2026-12-26: no admin/non-admin
+        // duplicates. Elevated entries launch with runas verb.
+        public bool Elevated;
+        // Non-empty for shell actions: run, shutdown, restart,
+        // logoff. Resolve returns SELF:<action> for these.
+        public string Action = "";
     }
 
     public static class Catalog
@@ -45,11 +51,12 @@ namespace LrwShell
                 "%PROJECTS%"));
             list.Add(House("Desktop Folder",
                 "%DESKTOP%"));
+            // Win+X items duplicated on start menu, Penny
+            // 2026-12-26: duplication acceptable, start at least.
+            list.AddRange(WinX());
             list.Add(Sys("File Explorer (fallback)", "explorer.exe"));
-            list.Add(Sys("Task Manager", "taskmgr.exe"));
-            list.Add(Sys("Settings", "ms-settings:"));
-            list.Add(Sys("Command Prompt", "cmd.exe"));
-            list.Add(Sys("Registry Editor", "regedit.exe"));
+            list.Add(Sys("Registry Editor (always admin)",
+                "regedit.exe", true));
             list.Add(Sys("Notepad", "notepad.exe"));
             return list;
         }
@@ -63,12 +70,51 @@ namespace LrwShell
             };
         }
 
-        private static LauncherEntry Sys(string name, string path)
+        private static LauncherEntry Sys(string name, string path,
+            bool elevated = false)
         {
             return new LauncherEntry
             {
                 Name = name, Group = "SYSTEM",
-                Candidates = new[] { path }, HouseApp = false
+                Candidates = new[] { path }, HouseApp = false,
+                Elevated = elevated
+            };
+        }
+
+        // Win+X menu, Penny 2026-12-26: she loves Win+X, wants
+        // Installed Apps, Settings, Task Manager, Terminal, Run,
+        // Shutdown/restart/logoff. Always admin, no admin and
+        // non-admin duplicates: one Terminal, elevated only.
+        public static List<LauncherEntry> WinX()
+        {
+            var list = new List<LauncherEntry>();
+            list.Add(Wx("Installed Apps",
+                "ms-settings:appsfeatures", false, ""));
+            list.Add(Wx("Settings", "ms-settings:", false, ""));
+            list.Add(Wx("Task Manager", "taskmgr.exe", true, ""));
+            list.Add(new LauncherEntry
+            {
+                Name = "Terminal (always admin)",
+                Group = "WIN+X",
+                Candidates = new[] { "wt.exe", "powershell.exe" },
+                Elevated = true
+            });
+            list.Add(Wx("Run...", "", false, "run"));
+            list.Add(Wx("Shutdown...", "", false, "shutdown"));
+            list.Add(Wx("Restart...", "", false, "restart"));
+            list.Add(Wx("Log Off...", "", false, "logoff"));
+            return list;
+        }
+
+        private static LauncherEntry Wx(string name, string path,
+            bool elevated, string action)
+        {
+            return new LauncherEntry
+            {
+                Name = name, Group = "WIN+X",
+                Candidates = path.Length == 0
+                    ? new string[0] : new[] { path },
+                Elevated = elevated, Action = action
             };
         }
 
@@ -86,10 +132,15 @@ namespace LrwShell
         public static string Resolve(LauncherEntry e, string projects,
             string desktop, Func<string, bool> exists)
         {
+            if (!string.IsNullOrEmpty(e.Action))
+                return "SELF:" + e.Action;
             foreach (string c in e.Candidates)
             {
                 string p = Expand(c, projects, desktop);
                 if (p.IndexOf('\\') < 0 && p.IndexOf(':') < 0)
+                    return p;
+                if (p.StartsWith("ms-settings:",
+                    StringComparison.OrdinalIgnoreCase))
                     return p;
                 if (p.EndsWith(":", StringComparison.Ordinal))
                     return p;
@@ -324,6 +375,54 @@ namespace LrwShell
                     on = false;
             }
             return on;
+        }
+    }
+}
+
+namespace LrwShell
+{
+    public static class PowerPlan
+    {
+        // Shutdown/restart/logoff always confirm first.
+        public static string ConfirmText(string action)
+        {
+            if (action == "shutdown")
+                return "Shut down the computer now?\n\n" +
+                    "Unsaved work will be lost.\n\n" +
+                    "Are you fucking sure bro?";
+            if (action == "restart")
+                return "Restart the computer now?\n\n" +
+                    "Unsaved work will be lost.\n\n" +
+                    "Are you fucking sure bro?";
+            if (action == "logoff")
+                return "Log off now?\n\n" +
+                    "Unsaved work will be lost.\n\n" +
+                    "Are you fucking sure bro?";
+            return "";
+        }
+
+        // shutdown.exe arguments, empty for logoff (ExitWindowsEx).
+        public static string ShutdownArgs(string action)
+        {
+            if (action == "shutdown") return "/s /t 0";
+            if (action == "restart") return "/r /t 0";
+            return "";
+        }
+
+        public static bool IsPowerAction(string action)
+        {
+            return action == "shutdown" || action == "restart"
+                || action == "logoff";
+        }
+    }
+
+    public static class RunCommand
+    {
+        // Run dialog input: trimmed, empty means do nothing.
+        public static string Normalize(string input)
+        {
+            if (input == null) return "";
+            return input.Trim();
         }
     }
 }

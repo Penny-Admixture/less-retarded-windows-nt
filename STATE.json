@@ -1,5 +1,5 @@
 {
-  "build": 2,
+  "build": 3,
   "created": "2026-12-24",
   "house_visual": {
     "accent": "#8E6FB8",
@@ -15,12 +15,13 @@
     "AppBar reservation",
     "XInput gamepad on her controller",
     "registry flip and logout, gated on her word",
-    "tray host for other apps, missing"
+    "tray host for other apps, missing",
+    "Win+X hook intercept on Penny PC preview"
   ],
   "origin_incident": "2026-12-24 Ace browser leak: 638 ace.exe, 74 GB private, mouse frozen, Ctrl+Alt+Delete black screen, twice in one morning",
   "phase": 2,
   "phase2_switcher": "Penny alt-tab carousel: Alt+Tab cycles windows within app group on 3D carousel, live DWM thumbnails; Shift+Alt+Tab cycles app groups",
-  "phase_name": "shell first attempt",
+  "phase_name": "shell Win+X menu",
   "project": "less-retarded-windows-nt",
   "repo": "https://github.com/Penny-Admixture/less-retarded-windows-nt",
   "rules": [
@@ -32,7 +33,7 @@
     "mouse is the boss"
   ],
   "short_name": "LRWNT",
-  "status": "Build 2 shell first attempt: taskbar, launcher house apps, desktop icons, clock, own tray, flipper confirm, watchdog auto-restore, panic Ctrl+Alt+E, gamepad pointer. Preview alongside Explorer. NEVER flip without Penny explicit word after rollback proven.",
+  "status": "Build 3 Win+X menu always admin duplicated on start, hook intercept preview and shell, power confirm. Preview alongside Explorer. NEVER flip without Penny explicit word after rollback proven.",
   "units": [
     {
       "id": 1,
@@ -68,15 +69,20 @@
       "id": 7,
       "name": "shell first attempt taskbar launcher flipper watchdog gamepad",
       "state": "built VM, PC preview pending"
+    },
+    {
+      "id": 8,
+      "name": "Win+X menu always admin start duplication run power",
+      "state": "built VM, PC preview pending"
     }
   ],
   "vaporwave_face": "Windows 2002",
   "verified": [
-    "31 core checks pass VM 2026-12-26",
+    "50 core checks pass VM 2026-12-26 Build 3",
     "shell build 0 warnings 0 errors VM dotnet 8",
     "repo public main scaffold 08248b4"
   ],
-  "version": "0.2.0",
+  "version": "0.3.0",
   "visibility": "public",
   "visibility_reason": "binary U updates wanted from the start"
 }

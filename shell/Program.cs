@@ -1,4 +1,5 @@
-// LRWNT shell, Build 2, v0.2.0. First attempt, Penny order
+// LRWNT shell, Build 3, v0.3.0. Penny order 2026-12-26:
+// Win+X menu always admin, duplicated on start menu.
 // 2026-12-26. Taskbar, launcher, desktop icons, clock, own tray
 // icon, shell flipper with confirm, watchdog auto-restore,
 // panic restore, gamepad pointer. ASCII only. Plum house visual.
@@ -147,6 +148,35 @@ namespace LrwShell
         [DllImport("user32.dll")]
         public static extern bool ExitWindowsEx(uint flags,
             uint reason);
+        // Low-level keyboard hook intercepts Win+X in preview
+        // (Explorer owns it) and in shell mode alike.
+        [DllImport("user32.dll", CharSet = CharSet.Auto,
+            SetLastError = true)]
+        public static extern IntPtr SetWindowsHookEx(int id,
+            HookProc cb, IntPtr mod, uint threadId);
+        [DllImport("user32.dll", CharSet = CharSet.Auto,
+            SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool UnhookWindowsHookEx(IntPtr hook);
+        [DllImport("user32.dll", CharSet = CharSet.Auto)]
+        public static extern IntPtr CallNextHookEx(IntPtr hook,
+            int code, IntPtr w, IntPtr l);
+        [DllImport("kernel32.dll", CharSet = CharSet.Auto,
+            SetLastError = true)]
+        public static extern IntPtr GetModuleHandle(string name);
+        [DllImport("user32.dll")]
+        public static extern short GetAsyncKeyState(int vk);
+        [DllImport("user32.dll")]
+        public static extern void keybd_event(byte vk, byte scan,
+            uint flags, IntPtr extra);
+        public delegate IntPtr HookProc(int code, IntPtr w,
+            IntPtr l);
+        public const int WH_KEYBOARD_LL = 13;
+        public const int WM_KEYDOWN = 0x0100;
+        public const int WM_SYSKEYDOWN = 0x0104;
+        public const int VK_LWIN = 0x5B;
+        public const int VK_RWIN = 0x5C;
+        public const int VK_X = 0x58;
         [DllImport("shell32.dll")]
         public static extern uint SHAppBarMessage(uint msg,
             ref AppBarData data);
@@ -459,6 +489,7 @@ namespace LrwShell
                     "dial-in, RT analog fast gun, right stick " +
                     "scroll, LB/RB page, Start confirm, " +
                     "Back or Ctrl+Alt+G toggle pointer. " +
+                    "Win+X menu, right-click START also opens it. " +
                     "Ctrl+Alt+E panic Explorer.",
                 Font = Theme.F(9), ForeColor = Theme.Muted,
                 MaximumSize = new Size(420, 0), AutoSize = true
@@ -489,9 +520,11 @@ namespace LrwShell
                 b.Enabled = resolved != null;
                 string target = resolved;
                 string args = e.Args;
+                bool elevated = e.Elevated;
                 b.Click += (s, ev) =>
                 {
-                    launch(target + "|" + args);
+                    launch(target + "|" + args + "|" +
+                        (elevated ? "1" : "0"));
                     Hide();
                 };
                 flow.Controls.Add(b);
@@ -540,8 +573,20 @@ namespace LrwShell
             try
             {
                 if (File.Exists(cfg))
-                    return Catalog.ParseLauncher(
+                {
+                    var custom = Catalog.ParseLauncher(
                         File.ReadAllText(cfg));
+                    // Win+X items on start menu at least, even
+                    // with a custom launcher.txt.
+                    foreach (var wx in Catalog.WinX())
+                    {
+                        bool present = false;
+                        foreach (var c in custom)
+                            if (c.Name == wx.Name) present = true;
+                        if (!present) custom.Add(wx);
+                    }
+                    return custom;
+                }
             }
             catch (Exception ex)
             {
@@ -549,6 +594,138 @@ namespace LrwShell
                     "LRWNT");
             }
             return Catalog.Default();
+        }
+    }
+
+    // Win+X menu, Penny 2026-12-26. Same items duplicated on
+    // start launcher. Always admin, no duplicates.
+    internal sealed class WinXForm : Form
+    {
+        public WinXForm(Action<string> launch)
+        {
+            Text = "LRWNT Win+X";
+            BackColor = Theme.Wash;
+            ForeColor = Theme.Text;
+            FormBorderStyle = FormBorderStyle.FixedToolWindow;
+            StartPosition = FormStartPosition.Manual;
+            Size = new Size(380, 520);
+            var area = Screen.PrimaryScreen.WorkingArea;
+            Location = new Point(area.Left + 8,
+                area.Bottom - Height - 56);
+            var flow = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill, AutoScroll = true,
+                FlowDirection = FlowDirection.TopDown,
+                WrapContents = false, BackColor = Theme.Wash,
+                Padding = new Padding(10)
+            };
+            Controls.Add(flow);
+            flow.Controls.Add(new Label
+            {
+                Text = "WIN+X", Font = Theme.F(16),
+                ForeColor = Theme.Text, AutoSize = true
+            });
+            flow.Controls.Add(new Label
+            {
+                Text = "Always admin. No non-admin duplicates.",
+                Font = Theme.F(9), ForeColor = Theme.Muted,
+                AutoSize = true
+            });
+            foreach (var e in Catalog.WinX())
+            {
+                string resolved = Catalog.Resolve(e,
+                    Paths.Projects, Paths.Desktop,
+                    p => File.Exists(p) || Directory.Exists(p));
+                var b = Theme.Btn(e.Name, 13);
+                b.Size = new Size(340, 46);
+                b.TextAlign = ContentAlignment.MiddleLeft;
+                string target = resolved;
+                string args = e.Args;
+                bool elevated = e.Elevated;
+                b.Click += (s, ev) =>
+                {
+                    Hide();
+                    launch(target + "|" + args + "|" +
+                        (elevated ? "1" : "0"));
+                };
+                flow.Controls.Add(b);
+            }
+            KeyPreview = true;
+            KeyDown += (s, e) =>
+            {
+                if (e.KeyCode == Keys.Escape) Hide();
+            };
+            Deactivate += (s, e) => Hide();
+        }
+
+        public void Toggle()
+        {
+            if (Visible) Hide();
+            else { Show(); Activate(); }
+        }
+    }
+
+    // Run dialog, Win+R shape: type a program, folder, or
+    // document, Enter opens it via ShellExecute.
+    internal sealed class RunForm : Form
+    {
+        private readonly TextBox _box;
+        public RunForm()
+        {
+            Text = "Run";
+            BackColor = Theme.Wash;
+            ForeColor = Theme.Text;
+            FormBorderStyle = FormBorderStyle.FixedToolWindow;
+            StartPosition = FormStartPosition.CenterScreen;
+            Size = new Size(460, 150);
+            var label = new Label
+            {
+                Text = "Type the name of a program, folder, " +
+                    "or document, and LRWNT will open it.",
+                Font = Theme.F(10), ForeColor = Theme.Text,
+                Location = new Point(12, 12),
+                Size = new Size(430, 36)
+            };
+            Controls.Add(label);
+            _box = new TextBox
+            {
+                Font = Theme.F(12),
+                Location = new Point(12, 54),
+                Size = new Size(430, 30)
+            };
+            Controls.Add(_box);
+            var ok = Theme.Btn("Run", 12);
+            ok.Size = new Size(110, 38);
+            ok.Location = new Point(222, 96);
+            ok.Click += (s, e) => Go();
+            Controls.Add(ok);
+            var cancel = Theme.Btn("Cancel", 12);
+            cancel.Size = new Size(110, 38);
+            cancel.Location = new Point(340, 96);
+            cancel.Click += (s, e) => Hide();
+            Controls.Add(cancel);
+            AcceptButton = ok;
+            KeyPreview = true;
+            KeyDown += (s, e) =>
+            {
+                if (e.KeyCode == Keys.Escape) Hide();
+            };
+        }
+
+        public void ShowRun()
+        {
+            _box.Text = "";
+            Show();
+            Activate();
+            _box.Focus();
+        }
+
+        private void Go()
+        {
+            string cmd = RunCommand.Normalize(_box.Text);
+            if (cmd.Length == 0) return;
+            Hide();
+            DesktopForm.LaunchPath(cmd, "");
         }
     }
 
@@ -590,7 +767,8 @@ namespace LrwShell
             SendToBack();
         }
 
-        public static void LaunchPath(string target, string args)
+        public static void LaunchPath(string target, string args,
+            bool elevated = false)
         {
             try
             {
@@ -600,6 +778,9 @@ namespace LrwShell
                     Arguments = args ?? "",
                     UseShellExecute = true
                 };
+                // Always admin entries: runas verb, UAC prompt
+                // is Windows asking, never a non-admin duplicate.
+                if (elevated) psi.Verb = "runas";
                 if (target.EndsWith(".bat",
                     StringComparison.OrdinalIgnoreCase))
                     psi.WorkingDirectory =
@@ -620,6 +801,9 @@ namespace LrwShell
         private readonly Label _clock;
         private readonly Label _pad;
         private readonly LauncherForm _launcher;
+        private readonly WinXForm _winx;
+        private IntPtr _hook;
+        private Native.HookProc _hookProc;
         private readonly GamepadPointer _gamepad;
         private readonly NotifyIcon _tray;
         private readonly bool _shellMode;
@@ -628,7 +812,7 @@ namespace LrwShell
         public TaskbarForm(bool shellMode)
         {
             _shellMode = shellMode;
-            Text = "LRWNT Taskbar v0.2.0 Build 2";
+            Text = "LRWNT Taskbar v0.3.0 Build 3";
             BackColor = Theme.Panel;
             ForeColor = Theme.Text;
             FormBorderStyle = FormBorderStyle.None;
@@ -665,7 +849,7 @@ namespace LrwShell
             u.Size = new Size(36, 40);
             u.Location = new Point(area.Width - 220, 4);
             u.Click += (s, e) => MessageBox.Show(
-                "LRWNT v0.2.0 Build 2. U binary update lands " +
+                "LRWNT v0.3.0 Build 3. U binary update lands " +
                 "with first public release. For now: git pull " +
                 "plus run.bat in less-retarded-windows-nt.",
                 "LRWNT");
@@ -681,10 +865,17 @@ namespace LrwShell
             Controls.Add(_clock);
 
             _launcher = new LauncherForm(OnLaunch);
+            _winx = new WinXForm(OnLaunch);
             start.Click += (s, e) =>
             {
                 if (_launcher.Visible) _launcher.Hide();
                 else { _launcher.Show(); _launcher.Activate(); }
+            };
+            // Right-click START opens Win+X, discoverable
+            // fallback if the keyboard hook is ever blocked.
+            start.MouseUp += (s, e) =>
+            {
+                if (e.Button == MouseButtons.Right) _winx.Toggle();
             };
 
             _gamepad = new GamepadPointer();
@@ -704,6 +895,8 @@ namespace LrwShell
             var menu = new ContextMenuStrip();
             menu.Items.Add("Launcher", null,
                 (s, e) => { _launcher.Show(); _launcher.Activate(); });
+            menu.Items.Add("Win+X menu", null,
+                (s, e) => _winx.Toggle());
             menu.Items.Add("PANIC restore Explorer", null,
                 (s, e) => Program.PanicRestore());
             menu.Items.Add("Flip back to Explorer...", null,
@@ -728,10 +921,18 @@ namespace LrwShell
                     (uint)Keys.E);
                 Native.RegisterHotKey(Handle, 2, 0x0002 | 0x0001,
                     (uint)Keys.G);
+                // Backup Win+X hotkey, MOD_WIN 0x0008. Fails in
+                // preview where Explorer owns it, hook below is
+                // primary. In shell mode either path works.
+                Native.RegisterHotKey(Handle, 3, 0x0008,
+                    (uint)Keys.X);
+                InstallWinXHook();
                 if (_shellMode) Program.MarkStableSoon();
             };
             FormClosed += (s, e) =>
             {
+                if (_hook != IntPtr.Zero)
+                    Native.UnhookWindowsHookEx(_hook);
                 _tray.Visible = false;
                 _gamepad.Dispose();
                 if (_appBarRegistered)
@@ -777,8 +978,45 @@ namespace LrwShell
                 int id = m.WParam.ToInt32();
                 if (id == 1) Program.PanicRestore();
                 if (id == 2) _gamepad.Toggle();
+                if (id == 3) _winx.Toggle();
             }
             base.WndProc(ref m);
+        }
+
+        private void InstallWinXHook()
+        {
+            _hookProc = HookCallback;
+            try
+            {
+                _hook = Native.SetWindowsHookEx(
+                    Native.WH_KEYBOARD_LL, _hookProc,
+                    Native.GetModuleHandle(null), 0);
+            }
+            catch { _hook = IntPtr.Zero; }
+        }
+
+        private IntPtr HookCallback(int code, IntPtr w, IntPtr l)
+        {
+            if (code >= 0 &&
+                (w.ToInt32() == Native.WM_KEYDOWN ||
+                 w.ToInt32() == Native.WM_SYSKEYDOWN))
+            {
+                int vk = Marshal.ReadInt32(l);
+                bool winDown =
+                    Native.GetAsyncKeyState(Native.VK_LWIN) < 0 ||
+                    Native.GetAsyncKeyState(Native.VK_RWIN) < 0;
+                if (vk == Native.VK_X && winDown)
+                {
+                    // Dummy key so Explorer does not open Start
+                    // on Win release, then swallow the X.
+                    Native.keybd_event(0xFF, 0, 0, IntPtr.Zero);
+                    Native.keybd_event(0xFF, 0, 0x0002,
+                        IntPtr.Zero);
+                    BeginInvoke(new Action(() => _winx.Toggle()));
+                    return (IntPtr)1;
+                }
+            }
+            return Native.CallNextHookEx(_hook, code, w, l);
         }
 
         private void RefreshBar()
@@ -819,14 +1057,21 @@ namespace LrwShell
 
         private void OnLaunch(string spec)
         {
-            string[] parts = spec.Split(new[] { '|' }, 2);
+            string[] parts = spec.Split(new[] { '|' }, 3);
             if (parts[0] == "SELF")
             {
                 Program.RunMode(parts[1]);
                 return;
             }
+            if (parts[0].StartsWith("SELF:"))
+            {
+                Program.RunMode("--" +
+                    parts[0].Substring(5));
+                return;
+            }
             DesktopForm.LaunchPath(parts[0],
-                parts.Length > 1 ? parts[1] : "");
+                parts.Length > 1 ? parts[1] : "",
+                parts.Length > 2 && parts[2] == "1");
         }
     }
 
@@ -886,12 +1131,42 @@ namespace LrwShell
             else if (mode == "--panic-restore") PanicRestore();
             else if (mode == "--make-shortcuts")
                 MakeShortcuts(true);
-            else if (mode == "--logout") LogOut();
+            else if (mode == "--run") new RunForm().ShowRun();
+            else if (mode == "--shutdown") PowerFlow("shutdown");
+            else if (mode == "--restart") PowerFlow("restart");
+            else if (mode == "--logoff" || mode == "--logout")
+                PowerFlow("logoff");
         }
 
         public static void LogOut()
         {
             Native.ExitWindowsEx(0, 0);
+        }
+
+        // Shutdown/restart/logoff confirm, then act.
+        public static void PowerFlow(string action)
+        {
+            if (!PowerPlan.IsPowerAction(action)) return;
+            var r = MessageBox.Show(
+                PowerPlan.ConfirmText(action), "LRWNT Win+X",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+            if (r != DialogResult.Yes) return;
+            if (action == "logoff") { LogOut(); return; }
+            try
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = "shutdown.exe",
+                    Arguments = PowerPlan.ShutdownArgs(action),
+                    UseShellExecute = true,
+                    CreateNoWindow = true
+                });
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Power action failed: " +
+                    ex.Message, "LRWNT");
+            }
         }
 
         public static void FlipFlow(bool toLrwnt)
@@ -1042,10 +1317,17 @@ namespace LrwShell
         private static void SelfTest()
         {
             var sb = new StringBuilder();
-            sb.AppendLine("LRWNT shell v0.2.0 Build 2 selftest");
+            sb.AppendLine("LRWNT shell v0.3.0 Build 3 selftest");
             sb.AppendLine("current shell: " + ShellReg.Current());
             foreach (var e in Catalog.Default())
                 sb.AppendLine(e.Group + " | " + e.Name + " | " +
+                    (Catalog.Resolve(e, Paths.Projects,
+                        Paths.Desktop,
+                        p => File.Exists(p) ||
+                            Directory.Exists(p)) ?? "(not found)"));
+            foreach (var e in Catalog.WinX())
+                sb.AppendLine("WIN+X | " + e.Name + " | " +
+                    (e.Elevated ? "always admin | " : "") +
                     (Catalog.Resolve(e, Paths.Projects,
                         Paths.Desktop,
                         p => File.Exists(p) ||

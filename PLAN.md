@@ -168,3 +168,14 @@ phase 1 scaffold, merges later. File pickers are comdlg32/Common
 Item Dialog in Windows itself, not Explorer, keep working.
 Preview mode runs alongside Explorer, touches no registry.
 Flip gated: rollback proven plus Penny explicit word, always.
+
+
+## Build 3 -- Win+X menu, 2026-12-26
+
+Win+X: Installed Apps, Settings, Task Manager, Terminal
+(always admin, single entry, wt.exe then powershell.exe
+fallback), Run dialog, Shutdown/restart/logoff with confirm.
+Duplicated on start menu. Hook intercepts Win+X alongside
+Explorer in preview and in shell mode. Watchdog, panic, and
+gamepad unchanged. Flip gated on rollback proven plus Penny
+explicit word.

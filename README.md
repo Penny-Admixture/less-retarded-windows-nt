@@ -150,3 +150,15 @@ make-desktop-shortcuts.bat. PANIC restore and Ctrl+Alt+E rescue.
 Gamepad pointer system-wide while shell runs. See MISSING.md for
 honest enumeration vs Explorer. Never flip without rollback
 proven and Penny explicit word.
+
+
+## Build 3 Win+X menu, v0.3.0, 2026-12-26
+
+Penny order: Win+X menu she loves, Installed Apps, Settings,
+Task Manager, Terminal, Run, Shutdown/restart/logoff. Always
+admin, no admin/non-admin duplicates: one Terminal, elevated
+only, Task Manager and Registry Editor elevated too. All Win+X
+items duplicated on the start/launcher menu, even with a custom
+launcher.txt. Win+X intercepted by low-level keyboard hook in
+preview and shell mode, right-click START and tray menu also
+open it. Power actions confirm first. Flip still gated.

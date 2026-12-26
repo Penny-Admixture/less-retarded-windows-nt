@@ -1,6 +1,6 @@
 # MISSING.md -- LRWNT shell vs Explorer, enumerated honestly
 
-Build 2, v0.2.0, 2026-12-26. First attempt. This file is the
+Build 3, v0.3.0, 2026-12-26. This file is the
 enumeration Penny asked for: start using it, find what is missing,
 write it here, fix in order of pain.
 
@@ -11,9 +11,10 @@ write it here, fix in order of pain.
   only stuff Penny cares about. House apps featured first: Less
   Retarded PowerShell, Less Retarded File Manager, TreeSize,
   Goose QT, Cloud Fastlane, Diffusion Runner, Blackbox API,
-  Finn Game, Projects and Desktop folders. System: Explorer
-  fallback, Task Manager, Settings, Command Prompt, Registry
-  Editor, Notepad. Editable via %LOCALAPPDATA%\LRWNT\launcher.txt
+  Finn Game, Projects and Desktop folders. WIN+X group duplicated on start: Installed Apps, Settings,
+  Task Manager and Terminal always admin, Run, Shutdown/
+  restart/logoff with confirm. System: Explorer fallback,
+  Registry Editor always admin, Notepad. Editable via %LOCALAPPDATA%\LRWNT\launcher.txt
   (Name | Group | Path | Args). Missing targets show not found,
   never a dead click.
 - Running windows as taskbar buttons: click activate/restore,

@@ -125,6 +125,55 @@ internal static class Program
         Check(!TriggerSpeed.MagnifierEnabled(
             "magnifier=on\nmagnifier=off"),
             "magnifier last wins off");
+
+        // Build 3 Win+X, always admin, no duplicates.
+        var wx = Catalog.WinX();
+        Check(wx.Count == 8, "winx eight items");
+        string[] want = { "Installed Apps", "Settings",
+            "Task Manager", "Terminal", "Run", "Shutdown",
+            "Restart", "Log Off" };
+        bool allWant = true;
+        foreach (string w in want)
+        {
+            bool found = false;
+            foreach (var e in wx)
+                if (e.Name.Contains(w)) found = true;
+            if (!found) allWant = false;
+        }
+        Check(allWant, "winx items present");
+        int terminals = 0; bool termElevated = false;
+        foreach (var e in cat)
+            if (e.Name.Contains("Terminal"))
+            { terminals++; termElevated = e.Elevated; }
+        Check(terminals == 1 && termElevated,
+            "one terminal always admin no duplicate");
+        bool startHasWinX = true;
+        foreach (var e in wx)
+        {
+            bool found = false;
+            foreach (var c in cat)
+                if (c.Name == e.Name && c.Group == "WIN+X")
+                    found = true;
+            if (!found) startHasWinX = false;
+        }
+        Check(startHasWinX, "winx duplicated on start menu");
+        Check(Catalog.Resolve(wx[0], "P", "D", p => false) ==
+            "ms-settings:appsfeatures", "installed apps uri");
+        Check(Catalog.Resolve(wx[4], "P", "D", p => false) ==
+            "SELF:run", "run action resolve");
+        Check(wx[2].Elevated, "task manager always admin");
+        Check(PowerPlan.ConfirmText("shutdown")
+            .Contains("Are you fucking sure bro?"),
+            "shutdown confirms");
+        Check(PowerPlan.ShutdownArgs("shutdown") == "/s /t 0" &&
+            PowerPlan.ShutdownArgs("restart") == "/r /t 0" &&
+            PowerPlan.ShutdownArgs("logoff") == "",
+            "power args");
+        Check(PowerPlan.IsPowerAction("restart") &&
+            !PowerPlan.IsPowerAction("run"), "power action set");
+        Check(RunCommand.Normalize("  notepad  ") == "notepad" &&
+            RunCommand.Normalize("   ") == "" &&
+            RunCommand.Normalize(null) == "", "run normalize");
         Console.WriteLine("checks pass=" + _pass +
             " fail=" + _fail);
         return _fail == 0 ? 0 : 1;

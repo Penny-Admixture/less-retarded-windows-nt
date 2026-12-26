@@ -8,7 +8,7 @@ dotnet run --project test-shell -p:BuildInParallel=false
 if errorlevel 1 goto failed
 dotnet build shell\LrwShell.csproj -c Release -p:BuildInParallel=false -m:1
 if errorlevel 1 goto failed
-echo LRWNT Build 2 tests and build OK, starting taskbar preview
+echo LRWNT Build 3 tests and build OK, starting taskbar preview
 start "" shell\bin\Release\net8.0-windows\LrwShell.exe --preview
 goto done
 :failed
