@@ -1,4 +1,4 @@
-// LRWNT shell, Build 4, v0.4.0. Penny order 2026-12-26:
+// LRWNT shell, Build 5, v0.5.0. Penny order 2026-12-26:
 // Freestanding shell world: own desktop, wallpaper or house
 // background, right-click desktop menu, startup-apps audit and
 // logon launch. Win+X always admin duplicated on start.
@@ -18,6 +18,10 @@
 //   --preview-desktop    windowed desktop test, Explorer stays
 //   --startup-audit      list Run keys + Startup folders, exit
 //   --selftest           print catalog and flip plans, exit
+//   --kill-all           kill switch + kill every LrwShell
+// Build 5 emergency: single-instance mutex, kill-switch file
+// polled by shell and watchdog, Exit truly exits, watchdog
+// shell-mode only, run.bat kills before build.
 //
 // NEVER flip Penny shell without her explicit word after rollback
 // proven. This program only flips when a human clicks the flipper
@@ -89,6 +93,32 @@ namespace LrwShell
         public static string Exe
         {
             get { return Application.ExecutablePath; }
+        }
+        public static string KillFile
+        {
+            get
+            {
+                return Path.Combine(StateDir,
+                    KillSwitchCore.FileName);
+            }
+        }
+        public static bool KillSwitchActive()
+        {
+            try { return File.Exists(KillFile); }
+            catch { return false; }
+        }
+        public static void WriteKillSwitch()
+        {
+            try
+            {
+                File.WriteAllText(KillFile,
+                    DateTime.Now.ToString("o") + " kill\n");
+            }
+            catch { }
+        }
+        public static void ClearKillSwitch()
+        {
+            try { File.Delete(KillFile); } catch { }
         }
     }
 
@@ -1009,6 +1039,8 @@ namespace LrwShell
                 Program.FlipFlow(false);
             else if (label == "PANIC restore Explorer now")
                 Program.PanicRestore();
+            else if (label == "Exit LRWNT (kill switch)")
+                Program.ExitTruly(_shellMode);
         }
 
         private void NewItem(bool folder)
@@ -1077,7 +1109,7 @@ namespace LrwShell
         public TaskbarForm(bool shellMode)
         {
             _shellMode = shellMode;
-            Text = "LRWNT Taskbar v0.4.0 Build 4";
+            Text = "LRWNT Taskbar v0.5.0 Build 5";
             BackColor = Theme.Panel;
             ForeColor = Theme.Text;
             FormBorderStyle = FormBorderStyle.None;
@@ -1114,7 +1146,7 @@ namespace LrwShell
             u.Size = new Size(36, 40);
             u.Location = new Point(area.Width - 220, 4);
             u.Click += (s, e) => MessageBox.Show(
-                "LRWNT v0.4.0 Build 4. U binary update lands " +
+                "LRWNT v0.5.0 Build 5. U binary update lands " +
                 "with first public release. For now: git pull " +
                 "plus run.bat in less-retarded-windows-nt.",
                 "LRWNT");
@@ -1172,15 +1204,23 @@ namespace LrwShell
                 (s, e) => Program.PanicRestore());
             menu.Items.Add("Flip back to Explorer...", null,
                 (s, e) => Program.FlipFlow(false));
-            menu.Items.Add("Exit taskbar (preview only)", null,
-                (s, e) => Close());
+            menu.Items.Add(_shellMode
+                ? "Exit LRWNT (restore Explorer)"
+                : "Exit LRWNT (kill switch)", null,
+                (s, e) => Program.ExitTruly(_shellMode));
             _tray.ContextMenuStrip = menu;
             _tray.DoubleClick += (s, e) =>
             { _launcher.Show(); _launcher.Activate(); };
 
             var timer = new System.Windows.Forms.Timer
             { Interval = 1000 };
-            timer.Tick += (s, e) => RefreshBar();
+            timer.Tick += (s, e) =>
+            {
+                if (KillSwitchCore.ShouldExit(
+                    Paths.KillSwitchActive()))
+                    Program.ExitTruly(_shellMode);
+                RefreshBar();
+            };
             timer.Start();
             RefreshBar();
 
@@ -1470,6 +1510,7 @@ namespace LrwShell
     {
         // Desktop menu reaches launcher/Win+X owned by taskbar.
         public static Action<string> DesktopAction = delegate { };
+        private static Mutex _mutex;
         [STAThread]
         private static void Main(string[] args)
         {
@@ -1480,6 +1521,11 @@ namespace LrwShell
                 int pid = args.Length > 1
                     ? int.Parse(args[1]) : 0;
                 Watchdog(pid);
+                return;
+            }
+            if (KillSwitchCore.IsKillMode(mode))
+            {
+                KillAll();
                 return;
             }
             if (mode == "--selftest")
@@ -1515,6 +1561,25 @@ namespace LrwShell
                 return;
             }
             bool shellMode = mode == "--shell";
+            if (KillSwitchCore.NeedsSingleInstance(mode))
+            {
+                bool created;
+                _mutex = new Mutex(true,
+                    KillSwitchCore.MutexName, out created);
+                if (!created)
+                {
+                    MessageBox.Show(
+                        "LRWNT is already running. " +
+                        "Duplicate instance exiting. " +
+                        "Kill switch: " + Paths.KillFile,
+                        "LRWNT single instance");
+                    return;
+                }
+                // Fresh start revives: stale kill file from a
+                // previous kill must not murder this launch.
+                // Kill file written AFTER this point is live.
+                Paths.ClearKillSwitch();
+            }
             if (shellMode)
             {
                 SpawnWatchdog();
@@ -1529,6 +1594,60 @@ namespace LrwShell
                 preview.Show();
             }
             Application.Run(new TaskbarForm(shellMode));
+        }
+
+        // Exit that truly exits. Preview: kill switch written so
+        // watchdog and any sibling stand down, then hard exit,
+        // no Explorer restore because Explorer never left.
+        // Shell: kill switch, Explorer restored, hard exit.
+        public static void ExitTruly(bool shellMode)
+        {
+            Paths.WriteKillSwitch();
+            if (shellMode) PanicRestore();
+            try { Application.Exit(); } catch { }
+            Environment.Exit(0);
+        }
+
+        // --kill-all: write kill switch, give pollers time to
+        // exit themselves, force-kill survivors except self,
+        // verify, clear switch so next launch is clean.
+        public static void KillAll()
+        {
+            Paths.WriteKillSwitch();
+            int self = Process.GetCurrentProcess().Id;
+            DateTime deadline = DateTime.Now.AddSeconds(3);
+            while (DateTime.Now < deadline &&
+                OtherShellPids(self).Count > 0)
+                Thread.Sleep(250);
+            int forced = 0;
+            foreach (int pid in OtherShellPids(self))
+            {
+                try
+                {
+                    Process.GetProcessById(pid).Kill();
+                    forced++;
+                }
+                catch { }
+            }
+            deadline = DateTime.Now.AddSeconds(3);
+            while (DateTime.Now < deadline &&
+                OtherShellPids(self).Count > 0)
+                Thread.Sleep(250);
+            int left = OtherShellPids(self).Count;
+            Paths.ClearKillSwitch();
+            MessageBox.Show(
+                "LRWNT kill-all done. Force-killed: " + forced +
+                ". Remaining LrwShell: " + left + ".",
+                "LRWNT kill switch");
+        }
+
+        private static List<int> OtherShellPids(int self)
+        {
+            var list = new List<int>();
+            foreach (var pr in
+                Process.GetProcessesByName("LrwShell"))
+                if (pr.Id != self) list.Add(pr.Id);
+            return list;
         }
 
         public static void RunMode(string mode)
@@ -1632,6 +1751,9 @@ namespace LrwShell
         // no confirm. The rescue path never asks permission.
         public static void PanicRestore()
         {
+            // Kill switch first: watchdog stands down, running
+            // shell/preview polls and exits, no restore fight.
+            Paths.WriteKillSwitch();
             try { ShellReg.Set(Flip.ExplorerShell); } catch { }
             try
             {
@@ -1680,10 +1802,15 @@ namespace LrwShell
 
         private static void Watchdog(int shellPid)
         {
+            // Spawned only in shell mode. Kill switch or preview
+            // means stand down instantly, restore nothing.
             DateTime start = DateTime.Now;
             while (true)
             {
-                Thread.Sleep(2000);
+                Thread.Sleep(500);
+                if (KillSwitchCore.WatchdogStandsDown(
+                    Paths.KillSwitchActive(), true))
+                    return;
                 bool alive = false;
                 try
                 {
@@ -1697,9 +1824,10 @@ namespace LrwShell
                     Paths.StateDir, "stable.txt"));
                 var boot = WatchdogPolicy.DecideBoot(stable, alive,
                     (DateTime.Now - start).TotalSeconds, 45,
-                    explorer);
+                    explorer, Paths.KillSwitchActive(), true);
                 var crash = WatchdogPolicy.Decide(alive, false,
-                    explorer, Flip.IsLrwnt(ShellReg.Current()));
+                    explorer, Flip.IsLrwnt(ShellReg.Current()),
+                    Paths.KillSwitchActive(), true);
                 if (boot == WatchdogAction.RestoreExplorer ||
                     crash == WatchdogAction.RestoreExplorer)
                 {
@@ -1721,11 +1849,13 @@ namespace LrwShell
             WriteBat("PANIC restore Explorer.bat",
                 "--panic-restore");
             WriteBat("LRWNT taskbar preview.bat", "--preview");
+            WriteBat("KILL LRWNT.bat", "--kill-all");
             if (tell)
                 MessageBox.Show(
                     "Desktop shortcuts made: Flip to LRWNT, " +
                     "Flip back to Explorer, PANIC restore " +
-                    "Explorer, LRWNT taskbar preview.",
+                    "Explorer, LRWNT taskbar preview, " +
+                    "KILL LRWNT.",
                     "LRWNT");
         }
 
@@ -1741,7 +1871,7 @@ namespace LrwShell
         private static void SelfTest()
         {
             var sb = new StringBuilder();
-            sb.AppendLine("LRWNT shell v0.4.0 Build 4 selftest");
+            sb.AppendLine("LRWNT shell v0.5.0 Build 5 selftest");
             sb.AppendLine("current shell: " + ShellReg.Current());
             foreach (var e in Catalog.Default())
                 sb.AppendLine(e.Group + " | " + e.Name + " | " +

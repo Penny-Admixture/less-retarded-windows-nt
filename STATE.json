@@ -1,5 +1,5 @@
 {
-  "build": 4,
+  "build": 5,
   "created": "2026-12-24",
   "house_visual": {
     "accent": "#8E6FB8",
@@ -22,7 +22,7 @@
   "origin_incident": "2026-12-24 Ace browser leak: 638 ace.exe, 74 GB private, mouse frozen, Ctrl+Alt+Delete black screen, twice in one morning",
   "phase": 2,
   "phase2_switcher": "Penny alt-tab carousel: Alt+Tab cycles windows within app group on 3D carousel, live DWM thumbnails; Shift+Alt+Tab cycles app groups",
-  "phase_name": "freestanding shell desktop",
+  "phase_name": "emergency kill switch single instance",
   "project": "less-retarded-windows-nt",
   "repo": "https://github.com/Penny-Admixture/less-retarded-windows-nt",
   "rules": [
@@ -34,7 +34,7 @@
     "mouse is the boss"
   ],
   "short_name": "LRWNT",
-  "status": "Build 4 freestanding desktop: fullscreen shell desktop icons wallpaper house background right-click menu, preview-desktop window, startup audit plus logon launch, taskbar/start/Win+X/gamepad. NEVER flip without Penny explicit word after rollback proven and preview verified.",
+  "status": "Build 5 emergency: single-instance mutex, KILL-LRWNT.txt kill switch polled by shell and watchdog, --kill-all, tray/desktop Exit truly exits, watchdog shell-mode only never preview, run.bat taskkills old instances before build. NEVER flip without Penny explicit word.",
   "units": [
     {
       "id": 1,
@@ -80,15 +80,20 @@
       "id": 9,
       "name": "freestanding desktop wallpaper right-click startup audit",
       "state": "built VM, PC preview pending"
+    },
+    {
+      "id": 10,
+      "name": "emergency single-instance kill-switch exit watchdog-preview-off",
+      "state": "built VM, PC verify pending"
     }
   ],
   "vaporwave_face": "Windows 2002",
   "verified": [
-    "62 core checks pass VM 2026-12-26 Build 4",
+    "72 core checks pass VM 2026-12-26 Build 5",
     "shell build 0 warnings 0 errors VM dotnet 8",
-    "repo public main scaffold 08248b4"
+    "repo public main Build 4 202d77a"
   ],
-  "version": "0.4.0",
+  "version": "0.5.0",
   "visibility": "public",
   "visibility_reason": "binary U updates wanted from the start"
 }

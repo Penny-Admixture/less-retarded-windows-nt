@@ -1,6 +1,6 @@
 # MISSING.md -- LRWNT shell vs Explorer, enumerated honestly
 
-Build 4, v0.4.0, 2026-12-26. This file is the
+Build 5, v0.5.0, 2026-12-26. This file is the
 enumeration Penny asked for: start using it, find what is missing,
 write it here, fix in order of pain.
 

@@ -207,6 +207,32 @@ namespace LrwShell
         // Boot stability: shell must write its stable marker within
         // the window after logon. No marker + no shell = crash on
         // login, restore. Marker present = proven, stand down.
+        // Build 5 emergency 2026-12-26: kill switch and preview
+        // mode stand the watchdog down completely. Watchdog only
+        // ever restores in shell mode, never preview, and never
+        // when Penny pulled the kill switch.
+        public static WatchdogAction Decide(bool shellAlive,
+            bool cleanExit, bool explorerRunning,
+            bool lrwntIsRegisteredShell, bool killSwitch,
+            bool shellMode)
+        {
+            if (killSwitch) return WatchdogAction.DoNothing;
+            if (!shellMode) return WatchdogAction.DoNothing;
+            return Decide(shellAlive, cleanExit, explorerRunning,
+                lrwntIsRegisteredShell);
+        }
+
+        public static WatchdogAction DecideBoot(bool stableMarker,
+            bool shellAlive, double secondsSinceLogon,
+            double windowSeconds, bool explorerRunning,
+            bool killSwitch, bool shellMode)
+        {
+            if (killSwitch) return WatchdogAction.DoNothing;
+            if (!shellMode) return WatchdogAction.DoNothing;
+            return DecideBoot(stableMarker, shellAlive,
+                secondsSinceLogon, windowSeconds, explorerRunning);
+        }
+
         public static WatchdogAction DecideBoot(bool stableMarker,
             bool shellAlive, double secondsSinceLogon,
             double windowSeconds, bool explorerRunning)
@@ -217,6 +243,46 @@ namespace LrwShell
             if (secondsSinceLogon < windowSeconds)
                 return WatchdogAction.DoNothing;
             return WatchdogAction.RestoreExplorer;
+        }
+    }
+
+    // Build 5 emergency: two preview taskbars, cant kill, build
+    // locked. One instance only, kill-switch file every instance
+    // and the watchdog poll, Exit that truly exits.
+    public static class KillSwitchCore
+    {
+        public const string FileName = "KILL-LRWNT.txt";
+        public const string MutexName =
+            "Local\\LRWNT-Shell-SingleInstance-v1";
+        public static bool IsPreviewMode(string mode)
+        {
+            return mode == "--preview" ||
+                mode == "--preview-desktop" ||
+                string.IsNullOrEmpty(mode);
+        }
+        public static bool IsShellMode(string mode)
+        {
+            return mode == "--shell";
+        }
+        public static bool NeedsSingleInstance(string mode)
+        {
+            return IsPreviewMode(mode) || IsShellMode(mode);
+        }
+        public static bool IsKillMode(string mode)
+        {
+            return mode == "--kill-all" || mode == "--kill" ||
+                mode == "--exit";
+        }
+        // Running instance sees kill file: exit now, no restore
+        // in preview, watchdog stands down in shell mode too.
+        public static bool ShouldExit(bool killFilePresent)
+        {
+            return killFilePresent;
+        }
+        public static bool WatchdogStandsDown(
+            bool killFilePresent, bool shellMode)
+        {
+            return killFilePresent || !shellMode;
         }
     }
 
@@ -521,7 +587,8 @@ namespace LrwShell
                 "Startup apps audit...",
                 "-",
                 "Flip back to Explorer...",
-                "PANIC restore Explorer now"
+                "PANIC restore Explorer now",
+                "Exit LRWNT (kill switch)"
             };
         }
     }

@@ -221,6 +221,44 @@ internal static class Program
         string rep = StartupCore.Report(dup, "now");
         Check(rep.Contains("will launch at logon: 1") &&
             rep.Contains("[disabled]"), "startup report");
+        // Build 5 emergency kill switch / single instance.
+        Check(KillSwitchCore.NeedsSingleInstance("--preview") &&
+            KillSwitchCore.NeedsSingleInstance("--preview-desktop") &&
+            KillSwitchCore.NeedsSingleInstance("--shell") &&
+            !KillSwitchCore.NeedsSingleInstance("--watchdog") &&
+            !KillSwitchCore.NeedsSingleInstance("--kill-all"),
+            "single instance modes");
+        Check(KillSwitchCore.IsKillMode("--kill-all") &&
+            KillSwitchCore.IsKillMode("--exit") &&
+            !KillSwitchCore.IsKillMode("--preview"),
+            "kill modes");
+        Check(KillSwitchCore.ShouldExit(true) &&
+            !KillSwitchCore.ShouldExit(false), "kill file exits");
+        Check(KillSwitchCore.WatchdogStandsDown(true, true) &&
+            KillSwitchCore.WatchdogStandsDown(false, false) &&
+            !KillSwitchCore.WatchdogStandsDown(false, true),
+            "watchdog stands down kill or preview");
+        Check(WatchdogPolicy.Decide(false, false, false, true,
+            true, true) == WatchdogAction.DoNothing,
+            "watchdog kill switch no restore");
+        Check(WatchdogPolicy.Decide(false, false, false, true,
+            false, false) == WatchdogAction.DoNothing,
+            "watchdog preview no restore");
+        Check(WatchdogPolicy.Decide(false, false, false, true,
+            false, true) == WatchdogAction.RestoreExplorer,
+            "watchdog shell crash still restores");
+        Check(WatchdogPolicy.DecideBoot(false, false, 60, 45,
+            false, true, true) == WatchdogAction.DoNothing &&
+            WatchdogPolicy.DecideBoot(false, false, 60, 45,
+            false, false, false) == WatchdogAction.DoNothing,
+            "boot kill or preview no restore");
+        bool exitMenu = false;
+        foreach (string m in DesktopCore.MenuItems())
+            if (m.Contains("Exit LRWNT")) exitMenu = true;
+        Check(exitMenu, "desktop exit kill switch menu");
+        Check(KillSwitchCore.FileName == "KILL-LRWNT.txt" &&
+            KillSwitchCore.MutexName.Contains("SingleInstance"),
+            "kill file and mutex names");
         Console.WriteLine("checks pass=" + _pass +
             " fail=" + _fail);
         return _fail == 0 ? 0 : 1;
